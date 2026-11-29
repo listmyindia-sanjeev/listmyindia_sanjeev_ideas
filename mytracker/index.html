@@ -64,7 +64,8 @@
     box.querySelector('span').textContent = msg;
     box.style.display = 'block';
   }
-  // Keep the sign-in for this browser until Google's token expires (~1 hour), so reloading only reloads the data.
+  // Sign in once a day: after Google sign-in the tracker issues a 24-hour session for this browser,
+  // so reopening or reloading goes straight to the dashboard until it expires (or you Log out).
   var KEY = 'lmiTrackerSignIn';
   function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
   function saved() { try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); return o && o.t && o.x > Date.now() ? o : null; } catch (e) { return null; } }
@@ -90,8 +91,12 @@
           if (google.accounts.oauth2.revoke) google.accounts.oauth2.revoke(r.access_token, function () {});
           return;
         }
-        save({ t: r.access_token, e: email, x: Date.now() + ((+r.expires_in || 3600) - 120) * 1000 });
-        openDash(r.access_token, email);
+        var gx = Date.now() + ((+r.expires_in || 3600) - 120) * 1000;
+        fetch(TRACKER_URL + '?api=session&tok=' + encodeURIComponent(r.access_token), { credentials: 'omit', redirect: 'follow' })
+          .then(function (x) { return x.json(); })
+          .then(function (o) { if (!o.ok) throw new Error(o.error); var s = JSON.parse(o.r);
+            save({ t: s.tok, e: email, x: s.x - 60000 }); openDash(s.tok, email); })
+          .catch(function () { save({ t: r.access_token, e: email, x: gx }); openDash(r.access_token, email); });   // fallback: 1-hour Google sign-in
       })
       .catch(function () { showErr('Sign-in did not complete', 'Please check your connection and try again.'); });
   }
@@ -102,7 +107,7 @@
   };
   if (/[?&]logout=1/.test(location.search)) {
     var old = null; try { old = JSON.parse(localStorage.getItem(KEY) || 'null'); localStorage.removeItem(KEY); } catch (e) {}
-    if (old && old.t) { var tries = 0, waitG = setInterval(function () {
+    if (old && old.t && old.t.indexOf('s1.') !== 0) { var tries = 0, waitG = setInterval(function () {
       if (window.google && google.accounts && google.accounts.oauth2) { clearInterval(waitG); google.accounts.oauth2.revoke(old.t, function () {}); }
       else if (++tries > 50) clearInterval(waitG); }, 200); }
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
