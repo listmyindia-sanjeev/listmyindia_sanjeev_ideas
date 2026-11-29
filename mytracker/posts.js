@@ -1,0 +1,172 @@
+/* List My India™ — Founder Tracker add-on: Posts (schedule + captions + media in one place)
+ * Loaded by one line before </body> in mytracker/dash.html:  <script src="posts.js?v=1"></script>
+ * Data = D.posts (Code.gs → postsData_ → "LMI Post Schedule" sheet: tab Schedule = automatic posts, tab Manual_Posts = by-hand posts).
+ * v1 (29 Nov 2026).
+ */
+(function () {
+  if (typeof TABS === 'undefined' || typeof render !== 'function') return;
+  if (!TABS.some(function (t) { return t[0] === 'posts'; })) {
+    var at = -1; TABS.forEach(function (t, i) { if (t[0] === 'leads') at = i; });
+    TABS.splice(at >= 0 ? at + 1 : TABS.length, 0, ['posts', 'Posts']);
+  }
+  if (typeof ICON !== 'undefined') ICON.posts = '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M8 14h3M8 17.5h6"/>';
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.pbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.pbar button,.pbar select{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:999px;padding:7px 13px;font:600 13px Poppins,system-ui,sans-serif;cursor:pointer}' +
+    '.pbar button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.pbar .sp{flex:1}' +
+    '.pday{font:700 13px Poppins,system-ui,sans-serif;color:var(--navy);margin:14px 0 6px;display:flex;justify-content:space-between;align-items:baseline}.pday span{font-weight:500;color:var(--mute);font-size:12px}' +
+    '.pc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;display:flex;gap:10px}' +
+    '.pc.hold{background:#FAFAFA}.pc.bad{border-color:#E57373}.pc.od{border-color:#F2A900;background:#FFF8E1}.pc.fin{opacity:.78}' +
+    '.pt{flex:0 0 56px;width:56px;height:56px;border-radius:8px;background:#EEF2FA center/cover no-repeat;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:20px;color:#7A8AAE}' +
+    '.pm{flex:1;min-width:0}.pm .h{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:14px}.pm .h .w{white-space:nowrap;color:var(--mute);font-weight:600;font-size:12.5px}' +
+    '.pm .s{font-size:12.5px;color:var(--mute);margin-top:2px;overflow-wrap:anywhere;line-height:1.5}' +
+    '.pm .b{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}' +
+    '.pk{border-radius:999px;padding:2px 9px;font:600 11.5px Poppins,system-ui,sans-serif;white-space:nowrap}.pk.au{background:#E3EDFF;color:#0046BF}.pk.ma{background:#FFF1D6;color:#8A5A00}' +
+    '.pk.ok{background:#E3F6E8;color:#1B7F3B}.pk.wt{background:#EEF2FA;color:#41507A}.pk.er{background:#FDE7E7;color:#C62828}.pk.od{background:#FFE6A8;color:#8A5A00}' +
+    '.pbtn{border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:8px;padding:5px 10px;font:600 12.5px Poppins,system-ui,sans-serif;cursor:pointer;text-decoration:none}' +
+    '.pbtn.pr{background:var(--blue);color:#fff;border-color:var(--blue)}.pbtn:disabled{opacity:.5}' +
+    '.pcap{display:none;margin-top:8px}.pcap.on{display:block}.pcap pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#F5F8FF;border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin:0;font:13px/1.5 Poppins,system-ui,sans-serif;color:var(--navy);max-height:340px;overflow:auto}' +
+    '.pmed{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:760px){.pmed{grid-template-columns:1fr 1fr}}' +
+    '.pmed .pc{margin:0}.pmed .pt{flex-basis:84px;width:84px;height:84px}' +
+    '.pwarn{background:#FFF8E1;border:1px solid #F2A900;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:#5A3D00}';
+  document.head.appendChild(css);
+
+  var VIEW = 'agenda', FIL = 'up', OPEN = {}, TH = window._pth = window._pth || {}, Q = [];
+  var PF = { ig_reel: 'Instagram Reel', ig_story: 'Instagram Story', ig_photo: 'Instagram post', ig_photo_story: 'Instagram Story (photo)', fb_photo: 'Facebook photo', fb_video: 'Facebook video',
+    li_image: 'LinkedIn (personal)', li_video: 'LinkedIn (personal)', li_text: 'LinkedIn (personal)', th_image: 'Threads', th_video: 'Threads', th_text: 'Threads',
+    li_page: 'LinkedIn Page', gbp: 'Google Business Profile', lmi: 'List My India platform', wa: 'WhatsApp national', wa17: 'WhatsApp 201017' };
+  var DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function P() { return D.posts || {}; }
+  function istNow() { try { return new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 16); } catch (e) { return ''; } }
+  function dayOf(w) { return String(w).slice(0, 10); }
+  function dayLabel(w) { var p = String(w).slice(0, 10).split('-'); if (p.length < 3) return esc(w); var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return DN[d.getUTCDay()] + ' ' + (+p[2]) + ' ' + MN[+p[1] - 1]; }
+  function timeOf(w) { var h = +String(w).slice(11, 13), m = String(w).slice(14, 16); if (isNaN(h)) return ''; return ((h + 11) % 12 + 1) + ':' + m + ' ' + (h >= 12 ? 'PM' : 'AM'); }
+  function pfName(p) { return PF[p] || p; }
+
+  function norm() {
+    var now = istNow(), out = [];
+    (P().auto || []).forEach(function (a) {
+      var st = a.status, s, k;
+      if (/^POSTED/.test(st)) { s = 'Posted ✓'; k = 'ok'; } else if (/^FAILED/.test(st)) { s = 'Failed'; k = 'er'; } else if (/^POSTING/.test(st)) { s = 'Posting…'; k = 'wt'; }
+      else if (a.appr === 'Y') { s = a.when < now ? 'Due — posts within 10 min' : 'Approved · scheduled'; k = 'wt'; } else { s = 'Not approved yet'; k = 'od'; }
+      out.push({ kind: 'auto', key: 'a' + a.r, r: a.r, when: a.when, pf: a.pf, name: a.content || a.title, title: a.title, file: a.file, cap: a.cap, st: s, sk: k,
+        fin: /^POSTED/.test(st), bad: /^FAILED/.test(st), canApprove: !st, appr: a.appr, res: a.res, note: st });
+    });
+    (P().manual || []).forEach(function (m) {
+      var fin = m.done === 'Y', od = !fin && m.when < now;
+      out.push({ kind: 'manual', key: 'm' + m.r, r: m.r, when: m.when, pf: m.pf, name: m.content, title: m.content, file: m.file, cap: m.cap,
+        st: fin ? 'Done ✓' : od ? 'Overdue — not marked done' : 'To post by hand', sk: fin ? 'ok' : od ? 'od' : 'wt', fin: fin, od: od, bad: false, note: m.note, link: m.link });
+    });
+    out.sort(function (a, b) { return a.when < b.when ? -1 : a.when > b.when ? 1 : (a.kind < b.kind ? -1 : 1); });
+    return out;
+  }
+
+  function thumbBox(id) {
+    if (!id) return '<div class="pt">▶</div>';
+    return '<div class="pt" style="background-image:url(\'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w200\')"></div>';
+  }
+  function dlLink(id) { return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id); }
+  function viewLink(id) { return 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view'; }
+
+  function cardHtml(x) {
+    var cls = 'pc' + (x.bad ? ' bad' : x.od ? ' od' : x.kind === 'auto' && x.sk === 'od' ? '' : '') + (x.fin ? ' fin' : '') + (x.kind === 'auto' && !x.fin && x.appr === 'N' && !x.bad ? ' hold' : '');
+    var open = !!OPEN[x.key];
+    var capTxt = x.cap || (x.pf === 'ig_story' || x.pf === 'ig_photo_story' ? '(Story — no caption)' : (x.kind === 'manual' && x.fin ? '(already posted — caption not kept)' : '(no caption)'));
+    var btns = '';
+    if (x.cap) btns += '<button class="pbtn" onclick="pstToggle(\'' + x.key + '\')">' + (open ? 'Hide caption' : 'Caption') + '</button>' +
+      '<button class="pbtn" onclick="pstCopy(\'' + x.key + '\',this)">Copy</button>';
+    if (x.file) btns += '<a class="pbtn" target="_blank" rel="noopener" href="' + viewLink(x.file) + '">Open media</a><a class="pbtn" href="' + dlLink(x.file) + '">Download</a>';
+    if (x.kind === 'manual') btns += x.fin ? '<button class="pbtn" onclick="pstDone(' + x.r + ',\'N\',this)">Undo</button>' : '<button class="pbtn pr" onclick="pstDone(' + x.r + ',\'Y\',this)">✓ Mark done</button>';
+    if (x.kind === 'auto' && x.canApprove) btns += x.appr === 'Y' ? '<button class="pbtn" onclick="pstAppr(' + x.r + ',\'N\',this)">Hold</button>' : '<button class="pbtn pr" onclick="pstAppr(' + x.r + ',\'Y\',this)">Approve</button>';
+    var res = (x.res && x.fin) ? (/^https?:/.test(x.res) ? '<a class="pbtn" target="_blank" rel="noopener" href="' + esc(x.res) + '">View post ↗</a>' : '<span class="pk wt" title="Post id">id ' + esc(x.res.slice(0, 28)) + '</span>') : '';
+    return '<div class="' + cls + '" id="pc_' + x.key + '">' + thumbBox(x.file) + '<div class="pm">' +
+      '<div class="h"><span>' + esc(pfName(x.pf)) + '</span><span class="w">' + timeOf(x.when) + '</span></div>' +
+      '<div class="s">' + esc(x.name || '') + (x.note && x.kind === 'auto' && /^FAILED/.test(x.note) ? '<br><b class="neg">' + esc(x.res.slice(0, 160)) + '</b>' : '') + (x.kind === 'manual' && x.note ? ' · ' + esc(x.note) : '') + '</div>' +
+      '<div class="b"><span class="pk ' + (x.kind === 'auto' ? 'au' : 'ma') + '">' + (x.kind === 'auto' ? 'AUTO' : 'MANUAL') + '</span><span class="pk ' + x.sk + '">' + esc(x.st) + '</span>' + res + '</div>' +
+      (btns ? '<div class="b">' + btns + '</div>' : '') +
+      '<div class="pcap' + (open ? ' on' : '') + '" id="pcap_' + x.key + '"><pre>' + esc(capTxt) + '</pre></div></div></div>';
+  }
+
+  function summary(items) {
+    var ap = items.filter(function (x) { return x.kind === 'auto'; }), ma = items.filter(function (x) { return x.kind === 'manual'; });
+    var queued = ap.filter(function (x) { return !x.fin && !x.bad && x.appr === 'Y'; }).length, held = ap.filter(function (x) { return !x.fin && !x.bad && x.appr !== 'Y'; }).length;
+    var posted = ap.filter(function (x) { return x.fin; }).length, failed = ap.filter(function (x) { return x.bad; }).length;
+    var mp = ma.filter(function (x) { return !x.fin; }).length, od = ma.filter(function (x) { return x.od; }).length, md = ma.filter(function (x) { return x.fin; }).length;
+    var nxt = items.filter(function (x) { return !x.fin; })[0];
+    return '<div class="grid">' +
+      tile('Auto — waiting', num(queued), held ? held + ' not approved yet' : 'all approved', '', held ? 'alert' : '') +
+      tile('Auto — posted', num(posted), failed ? failed + ' failed' : 'no failures', '', failed ? 'alert' : '') +
+      tile('Manual — to do', num(mp), od ? od + ' overdue' : md + ' done so far', '', od ? 'alert' : '') +
+      tile('Next up', nxt ? esc(dayLabel(nxt.when)) + ' · ' + timeOf(nxt.when) : '—', nxt ? esc(pfName(nxt.pf)) + ' · ' + esc((nxt.name || '').slice(0, 40)) : 'nothing pending', '') + '</div>';
+  }
+
+  function agenda(items) {
+    var list = items.filter(function (x) { return FIL === 'all' ? true : FIL === 'done' ? x.fin : !x.fin; });
+    if (!list.length) return '<div class="card" style="text-align:center;color:var(--mute)">Nothing here.</div>';
+    var h = '', cur = '', cnt = {}; list.forEach(function (x) { var d = dayOf(x.when); cnt[d] = (cnt[d] || 0) + 1; });
+    list.forEach(function (x) { var d = dayOf(x.when);
+      if (d !== cur) { cur = d; h += '<div class="pday">' + dayLabel(x.when) + '<span>' + cnt[d] + ' post' + (cnt[d] > 1 ? 's' : '') + (d === istNow().slice(0, 10) ? ' · today' : '') + '</span></div>'; }
+      h += cardHtml(x); });
+    return h;
+  }
+
+  function media(items) {
+    var m = {}, order = [];
+    items.forEach(function (x) { if (!x.file) return; if (!m[x.file]) { m[x.file] = { id: x.file, name: x.name, rows: [] }; order.push(x.file); } m[x.file].rows.push(x); });
+    order.sort(function (a, b) { return m[a].rows[0].when < m[b].rows[0].when ? -1 : 1; });
+    return '<div class="pmed">' + order.map(function (id) { var o = m[id];
+      var pend = o.rows.filter(function (r) { return !r.fin; }).length;
+      var lines = o.rows.map(function (r) { return '<span class="pk ' + (r.fin ? 'ok' : r.kind === 'auto' ? 'au' : 'ma') + '" title="' + esc(r.st) + '">' + esc(dayLabel(r.when).replace(/^\w+ /, '')) + ' · ' + esc(pfName(r.pf)) + (r.fin ? ' ✓' : '') + '</span>'; }).join(' ');
+      return '<div class="pc">' + thumbBox(id) + '<div class="pm"><div class="h"><span>' + esc(o.name) + '</span></div>' +
+        '<div class="s">' + o.rows.length + ' posts · ' + pend + ' still to go</div><div class="b">' + lines + '</div>' +
+        '<div class="b"><a class="pbtn" target="_blank" rel="noopener" href="' + viewLink(id) + '">Open</a><a class="pbtn" href="' + dlLink(id) + '">Download</a></div></div></div>'; }).join('') + '</div>' +
+      '<div class="note" style="margin-top:10px">Files open when signed in as listmyindia@gmail.com (or smile.sanjeev@gmail.com for the Mai Bhi Hoon Listed posters).</div>';
+  }
+
+  window.vPosts = function () {
+    var p = P();
+    if (!D.posts) return card('Posts', '<div class="note">Appears after the Apps Script update (Posts.gs). Pull down to refresh.</div>');
+    if (p.err) return card('Posts', '<div class="note">' + esc(p.err) + '</div>');
+    var items = norm(), h = '';
+    if (p.trigger === false) h += '<div class="pwarn">⚠️ The 10-minute auto-poster is not switched on (Apps Script trigger <b>runScheduled</b> missing) — auto posts will not go out.</div>';
+    h += summary(items);
+    h += '<div class="pbar" style="margin-top:12px">' +
+      [['agenda', 'Day by day'], ['auto', 'Auto only'], ['manual', 'Manual only'], ['media', 'Media']].map(function (v) { return '<button class="' + (VIEW === v[0] ? 'on' : '') + '" onclick="pstView(\'' + v[0] + '\')">' + v[1] + '</button>'; }).join('') +
+      (VIEW !== 'media' ? '<span class="sp"></span>' + [['up', 'To do'], ['done', 'Done'], ['all', 'All']].map(function (f) { return '<button class="' + (FIL === f[0] ? 'on' : '') + '" onclick="pstFil(\'' + f[0] + '\')">' + f[1] + '</button>'; }).join('') : '') + '</div>';
+    if (VIEW === 'media') return h + media(items);
+    var sel = VIEW === 'auto' ? items.filter(function (x) { return x.kind === 'auto'; }) : VIEW === 'manual' ? items.filter(function (x) { return x.kind === 'manual'; }) : items;
+    h += agenda(sel);
+    h += '<div class="note" style="margin-top:10px">Auto = posted by the 10-minute scheduler (needs <b>Approved</b>). Manual = you post by hand (WhatsApp channels, LinkedIn Page, Google Business Profile, List My India platform) — tap <b>Copy</b>, post, then <b>Mark done</b>. Everything is stored in the Google Sheet <a class="lk" target="_blank" rel="noopener" href="' + esc(p.sheet || '#') + '">LMI Post Schedule</a> (tabs Schedule and Manual_Posts); edits there show here after ↻ Refresh.</div>';
+    return h;
+  };
+
+  function find(key) { return norm().filter(function (x) { return x.key === key; })[0]; }
+  window.pstView = function (v) { VIEW = v; render(); };
+  window.pstFil = function (f) { FIL = f; render(); };
+  window.pstToggle = function (k) { OPEN[k] = !OPEN[k]; var e = document.getElementById('pcap_' + k); if (e) e.classList.toggle('on', !!OPEN[k]); render(); };
+  window.pstCopy = function (k, btn) {
+    var x = find(k); if (!x || !x.cap) return;
+    function ok() { if (btn) { var t = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(function () { btn.textContent = t; }, 1500); } }
+    function fb() { var a = document.createElement('textarea'); a.value = x.cap; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { ldToast('Copy failed — open the caption and copy by hand', 1); } document.body.removeChild(a); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(x.cap).then(ok, fb); else fb();
+  };
+  function save(k, r, v, btn) {
+    if (btn) { btn.disabled = true; }
+    fetch(LMI_API + '?api=postSave&tok=' + encodeURIComponent(TOK) + '&d=' + encodeURIComponent(JSON.stringify({ k: k, r: r, v: v })), { credentials: 'omit', redirect: 'follow' })
+      .then(function (x) { return x.json(); }).then(function (o) { if (!o.ok) throw new Error(o.error); D.posts = JSON.parse(o.r).posts; render(); ldToast('Saved ✓'); })
+      .catch(function (e) { if (btn) btn.disabled = false; ldToast(String(e && e.message || 'Network problem — please try again'), 1); });
+  }
+  window.pstDone = function (r, v, b) { save('manual', r, v, b); };
+  window.pstAppr = function (r, v, b) { save('auto', r, v, b); };
+
+  var _render = render;
+  render = function () {
+    if (TAB !== 'posts') return _render.apply(this, arguments);
+    charts.forEach(function (c) { c.destroy(); }); charts = [];
+    var sy = window.scrollY;
+    document.getElementById('view').innerHTML = vPosts();
+    window.scrollTo(0, sy);
+  };
+  if (D) { try { buildShell(); } catch (e) {} }
+})();
