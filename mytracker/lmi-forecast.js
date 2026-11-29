@@ -63,7 +63,7 @@
     var c = calc(); FC.c = c; FC.u = [];
     if (!c) { DR = [{ t: 'Free cash after dues', s: '', h: '<p class="drs">Expense entries are not loaded yet. Press Refresh and try again.</p>' }]; drShow(); return; }
     var L = dt(c.lm + '-01'), bank = Number(K('bank')) || 0, dues = Number(K('liab_tot')) || 0, free = freeNow(c);
-    var h = dri('Bank balance', 'Zoho Books, latest sync', inr(bank, 1), '') + dri('− Dues', 'Franchise payable + GST + TDS + CTO payable', inr(dues, 1), '') +
+    var h = dri('Bank balance', (K('bank_src')||'Zoho Books, latest sync'), inr(bank, 1), '') + dri('− Dues', 'Franchise payable + GST + TDS + CTO payable', inr(dues, 1), '') +
       dri('− Expected spend next month', 'Recent month + subscriptions (below)', inr(c.exp, 1), '') +
       dri('<span style="color:' + (free < 0 ? 'var(--bad)' : 'var(--good)') + '">= Free cash after dues &amp; 1 month’s spend</span>', '', '<b>' + inr(free, 1) + '</b>', '') +
       '<div class="drs" style="margin-top:14px"><b>How the expected spend is built — tap a line</b></div>' +

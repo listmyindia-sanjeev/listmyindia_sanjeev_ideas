@@ -408,7 +408,7 @@ function vOverview(){
   var ep=agg(D.proj,pr,'EBITDA'), ea=ar.length?agg(D.act,ar,'EBITDA (approx.)'):'';
   var free=K('free'), runway=K('runway');
   var h='<div class="grid">'+
-    tile('Bank balance',inr(K('bank')),'as of '+dt(K('bank_asof'),1),'cash','hero')+
+    tile('Bank balance',inr(K('bank')),'as of '+dt(K('bank_asof'),1)+(window.bankSub?bankSub():''),'cash','hero')+
     tile('Free cash after dues',inr(free),'Dues '+inr(K('liab_tot')),'cash',free<0?'alert':'')+
     tile('Runway',Number(runway).toFixed(1)+' mo','at '+inr(K('burn'))+'/mo spend','cash',runway<3?'alert':'')+
     tile('Planned cash low point',inr(K('low')),'in '+esc(K('low_m'))+(K('fund_need')>0?' · need '+inr(K('fund_need')):''),'cash',K('low')<0?'alert':'')+
@@ -421,7 +421,7 @@ function vOverview(){
     tile('Hemadri IT carry-forward',inr(K('hem_cf')),'recoverable from future share','pay')+
     tile('EBITDA breakeven',esc(K('be_m')),'actuals + planned · cash breakeven '+esc(K('cash_be')),'plan')+
     tile('GST payable',inr(K('liab_gst')),'TDS '+inr(K('liab_tds')),'gst')+'</div>';
-  h+='<div class="two">'+card('Sales — planned vs actual (monthly)','<canvas id="c1"></canvas>')+card('Bank balance — planned forecast','<canvas id="c2"></canvas>','From the live Zoho balance in the current month onward')+'</div>';
+  h+='<div class="two">'+card('Sales — planned vs actual (monthly)','<canvas id="c1"></canvas>')+card('Bank balance — planned forecast','<canvas id="c2"></canvas>','From the actual bank balance (HDFC) in the current month onward')+'</div>';
   window._after=function(){
     var lab=D.proj.rows.map(function(r){return r[1];}), ia=ci(D.act,'TOTAL SALES (ex-GST)'), ic=ci(D.act,'Closed?');
     chart('c1',{type:'bar',data:{labels:lab,datasets:[{label:'Planned',data:D.proj.rows.map(function(r){return r[ci(D.proj,'TOTAL SALES (ex-GST)')];}),backgroundColor:'#C9D6F5'},
@@ -463,7 +463,7 @@ function bankCard(){var B=D.bankTx;
   var rows=B.slice().sort(function(a,b){return a[0]<b[0]?-1:(a[0]>b[0]?1:0);}),bal=0,G=[],idx={},tin=0,tout=0;
   rows.forEach(function(r){var k=bkKey(String(r[0]),BKV),g=idx[k];if(!g){g=idx[k]={k:k,open:bal,inn:0,out:0,tx:[]};G.push(g);}
     var a=nz(r[4]);if(r[3]==='IN'){g.inn+=a;bal+=a;tin+=a;}else{g.out+=a;bal-=a;tout+=a;}g.close=bal;g.tx.push({r:r,bal:bal});});
-  var zb=nz(K('bank')),diff=bal-zb;
+  var zb=nz(K('bank_zoho')!==''?K('bank_zoho'):K('bank')),diff=bal-zb;
   var tg='<div class="vtg">'+['Month','Quarter','FY'].map(function(v){return '<button class="'+(BKV===v?'on':'')+'" onclick="BKV=\''+v+'\';BKO={};render()">'+(v==='FY'?'Year (FY)':v)+'</button>';}).join('')+'</div>';
   var h='<div class="grid" style="margin-bottom:10px">'+tile('Money in — since inception',inr(tin),'','','static')+tile('Money out — since inception',inr(tout),'','','static')+
     tile('Closing balance (statement)',inr(bal),'Zoho Books balance '+inr(zb),'','static'+(Math.abs(diff)>1?' alert':''))+'</div>';
@@ -477,7 +477,7 @@ function bankCard(){var B=D.bankTx;
   return card('Bank statement — since inception',h,'Every bank transaction from Zoho Books (all bank accounts), latest period first. Running balance starts at ₹0 on the first transaction.'+(Math.abs(diff)>1?' Statement balance differs from Zoho Books by '+inr(diff,1)+' — usually bank-feed lines not yet categorised (or duplicates) in Zoho.':''));}
 
 function vCash(){
-  var h='<div class="grid">'+tile('Bank (Zoho)',inr(K('bank')),'as of '+dt(K('bank_asof'),1),'cash','hero')+tile('Total dues',inr(K('liab_tot')),'','pay')+
+  var h='<div class="grid">'+tile('Bank (actual)',inr(K('bank')),'as of '+dt(K('bank_asof'),1)+(window.bankSub?bankSub():''),'recon','hero')+tile('Total dues',inr(K('liab_tot')),'','pay')+
     tile('Free cash',inr(K('free')),'','cash',K('free')<0?'alert':'')+tile('Avg monthly spend',inr(K('burn')),'last 2 closed months','exp')+
     tile('Lowest planned balance',inr(K('low')),esc(K('low_m')),'cash',K('low')<0?'alert':'')+tile('Funding needed',inr(K('fund_need')),'to stay ≥ ₹0','cash',K('fund_need')>0?'alert':'')+
     tile('Hemadri token due',inr(K('hem_tok')),'of ₹3.5 L commitment','pay')+'</div>';
@@ -1026,6 +1026,7 @@ load();
 <script src="lmi-forecast.js?v=1"></script>
 <script src="iitf.js?v=4"></script>
 <script src="paid.js?v=202611290238"></script>
+<script src="recon.js?v=1"></script>
 <script src="bank.js?v=1"></script>
 </body>
 </html>

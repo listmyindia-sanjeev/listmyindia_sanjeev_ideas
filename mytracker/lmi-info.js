@@ -58,8 +58,8 @@
     'Franchise fees fund the early plan. A dry pipeline now means a cash gap two to three months from now.');
 
   /* ───────────── OVERVIEW + CASH TILES ───────────── */
-  A('bank_balance', 'Bank balance', 'Money in the HDFC current account right now, as read from Zoho Books.',
-    'Updated at each Zoho sync. If it differs from the real bank balance, some bank lines are not yet categorised in Zoho.',
+  A('bank_balance', 'Bank balance', 'Money in the HDFC current account right now — HDFC\'s own balance from its emails. The line below shows what Zoho Books says.',
+    'Updated every 30 minutes from HDFC emails (falls back to Zoho Books if no HDFC email for 4 days). If Zoho shows a different figure, open the Zoho vs Bank tab to see what is missing in Zoho.',
     'At least 3 months of average spend; 6 months is comfortable for a company heading to IPO.',
     'The one number that cannot be spun. Below one month of spend, hiring, ads and partner payouts all become decisions about survival.');
   A('free_cash_after_dues', 'Free cash after dues', 'Bank balance minus everything due soon (franchise payable, GST, TDS, CTO payable) minus one month of expected spend. Tap the box for the clickable breakup.',
@@ -110,9 +110,18 @@
     'Fill GST_Ledger monthly with GSTR-2B credit and challans paid. Shows ₹0 once paid.',
     '₹0 after each 20th; never more than the next month’s expected GST.',
     'GST is collected money, not yours. Paying exactly on time keeps the record clean for the IPO.');
-  A('bank_zoho', 'Bank (Zoho)', 'Latest bank balance pulled from Zoho Books.',
-    'Same figure as Overview → Bank balance. Compare with the bank statement card at the bottom of this tab.',
-    'Equals the real bank balance.', 'A mismatch means uncategorised lines or duplicates in Zoho. Fix them before relying on any other number.');
+  A('bank_actual', 'Bank (actual)', 'Money actually in the HDFC current account — HDFC\'s own balance from its emails. Free cash, runway and the cash forecast all start from this.',
+    'Same figure as Overview → Bank balance. The line below shows the Zoho Books figure and the gap; tap the box for the Zoho vs Bank tab.',
+    'Zoho Books equals this figure.', 'A gap means bank transactions are missing (or extra) in Zoho Books — fix them so the P&L and GST are right.');
+  A('tab_zoho_vs_bank', 'Zoho vs Bank', 'Zoho Books balance compared with the actual HDFC balance, day by day, with the bank transactions Zoho does not have yet.',
+    'Top boxes: actual bank, Zoho, the gap, and how many bank items are missing in Zoho. Then the reason in plain words, the missing items, a daily chart and table (yellow = the day the gap moved) and month-ends.',
+    'Gap ₹0 and no missing items.', 'Zoho is the base for P&L, GST and the IPO audit. Every rupee of gap is a transaction the books do not know about.');
+  A('actual_bank', 'Actual bank — HDFC', 'HDFC\'s own closing balance (from the daily balance email), plus any later debit/credit alerts.',
+    'As-of date = the last day HDFC confirmed. "incl. later alerts" means transactions after that day were added.', 'Matches the HDFC app / NetBanking.', 'This is the money you can actually spend.');
+  A('gap_zoho_bank', 'Gap (Zoho − bank)', 'Zoho Books balance minus the actual HDFC balance.',
+    'Positive (red) = Zoho thinks there is more money than there is — usually bank debits not yet entered in Zoho. Negative = credits missing in Zoho.', '₹0.', 'Clear it before month-end close and before filing GST.');
+  A('bank_items_missing_in_zoho', 'Bank items missing in Zoho', 'HDFC transactions with no Zoho entry of the same amount and direction within 3 days.',
+    'Listed in the card below with party and bank narration. Enter or match them in Zoho Books → Banking.', '0.', 'Each one is an expense or receipt the P&L and GST are missing.');
   A('total_dues', 'Total dues', 'Everything LMI owes in the near term: franchise payable, GST, TDS and CTO payable.',
     'See “Dues right now” below for the split.', 'Covered by bank balance at all times.',
     'If dues exceed the bank balance, the shortfall is the amount you must arrange this month.');
