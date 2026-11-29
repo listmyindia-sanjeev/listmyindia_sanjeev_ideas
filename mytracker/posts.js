@@ -1,7 +1,7 @@
 /* List My India™ — Founder Tracker add-on: Posts (schedule + captions + media in one place)
  * Loaded by one line before </body> in mytracker/dash.html:  <script src="posts.js?v=1"></script>
  * Data = D.posts (Code.gs → postsData_ → "LMI Post Schedule" sheet: tab Schedule = automatic posts, tab Manual_Posts = by-hand posts).
- * v1 (29 Nov 2026).
+ * v2 (29 Nov 2026): date slider.
  */
 (function () {
   if (typeof TABS === 'undefined' || typeof render !== 'function') return;
@@ -29,10 +29,17 @@
     '.pcap{display:none;margin-top:8px}.pcap.on{display:block}.pcap pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#F5F8FF;border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin:0;font:13px/1.5 Poppins,system-ui,sans-serif;color:var(--navy);max-height:340px;overflow:auto}' +
     '.pmed{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:760px){.pmed{grid-template-columns:1fr 1fr}}' +
     '.pmed .pc{margin:0}.pmed .pt{flex-basis:84px;width:84px;height:84px}' +
+    '.pstrip{display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding:4px 2px 10px;margin:0 0 6px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}' +
+    '.pmo{flex:0 0 auto;writing-mode:vertical-rl;transform:rotate(180deg);font:700 11.5px Poppins,system-ui,sans-serif;color:#fff;background:var(--navy);border-radius:8px;padding:6px 3px;letter-spacing:.5px;text-align:center}' +
+    '.pd{flex:0 0 auto;width:54px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:6px 0 7px;text-align:center;font-family:Poppins,system-ui,sans-serif;color:var(--navy);cursor:pointer}' +
+    '.pd .wd{font-size:10.5px;font-weight:600;color:var(--mute);text-transform:uppercase}.pd .dn{font-size:19px;font-weight:700;line-height:1.2}.pd .ct{font-size:10.5px;font-weight:600;margin-top:1px;color:var(--blue)}' +
+    '.pd.fin{background:#F1FAF3;border-color:#BFE3C9}.pd.fin .ct{color:#1B7F3B}' +
+    '.pd.off{background:#F4F6FA;color:#B4BDD0;cursor:default;border-style:dashed;pointer-events:none}.pd.off .wd,.pd.off .dn{color:#B4BDD0}' +
+    '.pd.td{box-shadow:0 0 0 2px #F2A900}.pd.sel{background:var(--navy);border-color:var(--navy);color:#fff}.pd.sel .wd,.pd.sel .ct{color:#fff}' +
     '.pwarn{background:#FFF8E1;border:1px solid #F2A900;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:#5A3D00}';
   document.head.appendChild(css);
 
-  var VIEW = 'agenda', FIL = 'up', OPEN = {}, TH = window._pth = window._pth || {}, Q = [];
+  var VIEW = 'agenda', FIL = 'up', SD = '', SX = null, OPEN = {}, TH = window._pth = window._pth || {}, Q = [];
   var PF = { ig_reel: 'Instagram Reel', ig_story: 'Instagram Story', ig_photo: 'Instagram post', ig_photo_story: 'Instagram Story (photo)', fb_photo: 'Facebook photo', fb_video: 'Facebook video',
     li_image: 'LinkedIn (personal)', li_video: 'LinkedIn (personal)', li_text: 'LinkedIn (personal)', th_image: 'Threads', th_video: 'Threads', th_text: 'Threads',
     li_page: 'LinkedIn Page', gbp: 'Google Business Profile', lmi: 'List My India platform', wa: 'WhatsApp national', wa17: 'WhatsApp 201017' };
@@ -101,8 +108,27 @@
       tile('Next up', nxt ? esc(dayLabel(nxt.when)) + ' · ' + timeOf(nxt.when) : '—', nxt ? esc(pfName(nxt.pf)) + ' · ' + esc((nxt.name || '').slice(0, 40)) : 'nothing pending', '') + '</div>';
   }
 
+
+  function ymd(d) { return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
+  function strip(sel) {
+    if (!sel.length) return '';
+    var by = {}; sel.forEach(function (x) { var d = dayOf(x.when); (by[d] = by[d] || []).push(x); });
+    var days = Object.keys(by).sort(), a = days[0].split('-'), z = days[days.length - 1].split('-'), cur = new Date(Date.UTC(+a[0], +a[1] - 1, +a[2])), end = new Date(Date.UTC(+z[0], +z[1] - 1, +z[2]));
+    var today = istNow().slice(0, 10), h = '<button class="pd' + (SD ? '' : ' sel') + '" onclick="pstDay(\'\')" style="width:44px"><div class="wd">All</div><div class="dn">∗</div></button>', lastM = '', guard = 0;
+    while (cur <= end && guard++ < 400) {
+      var k = ymd(cur), m = k.slice(0, 7), list = by[k] || [];
+      if (m !== lastM) { lastM = m; h += '<div class="pmo">' + MN[cur.getUTCMonth()] + ' ' + cur.getUTCFullYear() + '</div>'; }
+      var left = list.filter(function (x) { return !x.fin; }).length, cls = 'pd' + (list.length ? (left ? '' : ' fin') : ' off') + (k === today ? ' td' : '') + (k === SD ? ' sel' : '');
+      h += '<button class="' + cls + '" id="pd_' + k + '" ' + (list.length ? 'onclick="pstDay(\'' + k + '\')"' : 'disabled aria-disabled="true"') + ' title="' + (list.length ? list.length + ' post' + (list.length > 1 ? 's' : '') + ' · ' + left + ' to go' : 'No posts scheduled') + '">' +
+        '<div class="wd">' + DN[cur.getUTCDay()] + '</div><div class="dn">' + cur.getUTCDate() + '</div><div class="ct">' + (list.length ? (left ? left + ' to go' : '✓ done') : '—') + '</div></button>';
+      cur = new Date(cur.getTime() + 86400000);
+    }
+    return '<div class="pstrip" id="pstrip">' + h + '</div>';
+  }
+  window.pstDay = function (d) { SD = d; if (d) FIL = 'all'; render(); };
+
   function agenda(items) {
-    var list = items.filter(function (x) { return FIL === 'all' ? true : FIL === 'done' ? x.fin : !x.fin; });
+    var list = items.filter(function (x) { return SD ? dayOf(x.when) === SD : FIL === 'all' ? true : FIL === 'done' ? x.fin : !x.fin; });
     if (!list.length) return '<div class="card" style="text-align:center;color:var(--mute)">Nothing here.</div>';
     var h = '', cur = '', cnt = {}; list.forEach(function (x) { var d = dayOf(x.when); cnt[d] = (cnt[d] || 0) + 1; });
     list.forEach(function (x) { var d = dayOf(x.when);
@@ -136,7 +162,8 @@
       (VIEW !== 'media' ? '<span class="sp"></span>' + [['up', 'To do'], ['done', 'Done'], ['all', 'All']].map(function (f) { return '<button class="' + (FIL === f[0] ? 'on' : '') + '" onclick="pstFil(\'' + f[0] + '\')">' + f[1] + '</button>'; }).join('') : '') + '</div>';
     if (VIEW === 'media') return h + media(items);
     var sel = VIEW === 'auto' ? items.filter(function (x) { return x.kind === 'auto'; }) : VIEW === 'manual' ? items.filter(function (x) { return x.kind === 'manual'; }) : items;
-    h += agenda(sel);
+    if (SD && !sel.some(function (x) { return dayOf(x.when) === SD; })) SD = '';
+    h += strip(sel) + agenda(sel);
     h += '<div class="note" style="margin-top:10px">Auto = posted by the 10-minute scheduler (needs <b>Approved</b>). Manual = you post by hand (WhatsApp channels, LinkedIn Page, Google Business Profile, List My India platform) — tap <b>Copy</b>, post, then <b>Mark done</b>. Everything is stored in the Google Sheet <a class="lk" target="_blank" rel="noopener" href="' + esc(p.sheet || '#') + '">LMI Post Schedule</a> (tabs Schedule and Manual_Posts); edits there show here after ↻ Refresh.</div>';
     return h;
   };
@@ -165,8 +192,11 @@
     if (TAB !== 'posts') return _render.apply(this, arguments);
     charts.forEach(function (c) { c.destroy(); }); charts = [];
     var sy = window.scrollY;
+    var old = document.getElementById('pstrip'); if (old) SX = old.scrollLeft;
     document.getElementById('view').innerHTML = vPosts();
     window.scrollTo(0, sy);
+    var st = document.getElementById('pstrip');
+    if (st) { if (SX !== null) st.scrollLeft = SX; else { var tg = document.getElementById('pd_' + (SD || istNow().slice(0, 10))) || st.querySelector('.pd:not(.off):not(.fin)'); if (tg) st.scrollLeft = Math.max(0, tg.offsetLeft - 60); SX = st.scrollLeft; } }
   };
   if (D) { try { buildShell(); } catch (e) {} }
 })();
