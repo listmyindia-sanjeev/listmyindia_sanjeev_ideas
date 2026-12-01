@@ -1011,22 +1011,48 @@ var EM = (location.hash.match(/em=([^&]+)/) || [])[1]; EM = EM ? decodeURICompon
 if (EM) { var w = document.getElementById('who'); w.innerHTML = '<i></i><span></span>'; w.querySelector('i').textContent = EM.charAt(0).toUpperCase(); w.querySelector('span').textContent = EM; w.title = 'Signed in as ' + EM; }
 if (!TOK) { window.top.location.href = 'https://listmyindia.org/mytracker/'; }
 try { history.replaceState(null, '', location.pathname); } catch (e) {}
-function load(){document.getElementById('load').style.display='block';
-  google.script.run.withSuccessHandler(function(s){D=JSON.parse(s);LST.c=null;usReset();document.getElementById('load').style.display='none';
-    if(!PERIOD)PERIOD=curPeriod();
-    var sy=D.sync;document.getElementById('syncTxt').textContent=sy?('Zoho sync: '+dt(sy[0],1)+' · '+sy[1]):'Not synced yet';
-    document.getElementById('syncBtn').style.display=D.owner?'inline-block':'none';
-    buildShell();render();})
-  .withFailureHandler(function(e){var l=document.getElementById('load');
-    if(/sign in again|not authorised/i.test(e.message)){l.innerHTML='Your sign-in has expired (Google sign-ins last about an hour).<br><br><button class="btn" onclick="lmiAuth(\'out\')">Sign in again</button>';}
-    else l.textContent='Could not load: '+e.message;}).getData(TOK);}
+// ── Fast load (speed v1, 1 Dec 2026): the last data you saw opens instantly from this browser's saved copy,
+// then fresh data loads in the background. ↻ Refresh always asks the server for a full rebuild (fresh=1).
+var SPD={db:null,net:false,pend:null,wait:null,key:'d_'+(EM||'me')};
+function spdDb(cb){if(SPD.db)return cb(SPD.db);try{var r=indexedDB.open('lmiTrackerCache',1);r.onupgradeneeded=function(){r.result.createObjectStore('d');};
+  r.onsuccess=function(){SPD.db=r.result;cb(SPD.db);};r.onerror=function(){cb(null);};}catch(e){cb(null);}}
+function spdGet(cb){spdDb(function(db){if(!db)return cb(null);try{var q=db.transaction('d').objectStore('d').get(SPD.key);q.onsuccess=function(){cb(q.result||null);};q.onerror=function(){cb(null);};}catch(e){cb(null);}});}
+function spdPut(s){spdDb(function(db){if(!db)return;try{db.transaction('d','readwrite').objectStore('d').put({s:s,t:Date.now()},SPD.key);}catch(e){}});}
+function spdSaveD(){if(!D||!SPD.net)return;try{spdPut(JSON.stringify(D,function(k,v){return k==='_r'?undefined:v;}));}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')spdSaveD();});
+window.addEventListener('pagehide',spdSaveD);
+function spdTime(t){var d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+function spdStatus(extra){var sy=D&&D.sync,el=document.getElementById('syncTxt');if(!el)return;
+  el.textContent=(sy?('Zoho sync: '+dt(sy[0],1)+' · '+sy[1]):'Not synced yet')+(extra?' · '+extra:'');
+  var p=D&&D._perf;el.title=p?('Data '+(p.cached?'from server cache':'rebuilt')+' in '+(p.ms/1000).toFixed(1)+' s · '+p.kb+' KB · '+p.at):'';}
+function spdApply(s,saved){var y=window.scrollY;D=JSON.parse(s);LST.c=null;usReset();document.getElementById('load').style.display='none';
+  if(!PERIOD)PERIOD=curPeriod();
+  spdStatus(saved?'saved copy from '+spdTime(saved)+' · updating…':'');
+  document.getElementById('syncBtn').style.display=D.owner?'inline-block':'none';
+  buildShell();render();if(y)window.scrollTo(0,y);}
+// Busy = a form/drawer is open or you are typing: keep your screen as it is and apply new data when you are done.
+function spdBusy(){var a=document.activeElement;return !!document.querySelector('.dr.on')||!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.id!=='ldq'&&a.id!=='ivq'&&a.id!=='usq');}
+function spdLater(s){SPD.pend=s;spdStatus('new data ready');clearInterval(SPD.wait);
+  SPD.wait=setInterval(function(){if(!spdBusy()){clearInterval(SPD.wait);var x=SPD.pend;SPD.pend=null;if(x)spdApply(x);}},700);}
+function load(first){var fresh=!first,l=document.getElementById('load');
+  if(first)spdGet(function(c){if(c&&c.s&&!SPD.net&&!D){try{spdApply(c.s,c.t);}catch(e){D=null;}}});
+  if(!D)l.style.display='block';else spdStatus('updating…');
+  fetch(LMI_API+'?api=getData&tok='+encodeURIComponent(TOK)+(fresh?'&fresh=1':''),{credentials:'omit',redirect:'follow'})
+    .then(function(r){return r.json();})
+    .then(function(o){if(!o.ok)throw new Error(o.error);var had=!!D;SPD.net=true;spdPut(o.r);
+      if(had&&spdBusy())spdLater(o.r);else spdApply(o.r);})
+    .catch(function(e){e=e||{};var m=String(e.message||'Network problem — please tap Refresh');
+      if(/sign in again|not authorised/i.test(m)){D=null;document.getElementById('view').innerHTML='';l.style.display='block';l.innerHTML='Your sign-in has expired (Google sign-ins last about an hour).<br><br><button class="btn" onclick="lmiAuth(\'out\')">Sign in again</button>';}
+      else if(D)spdStatus('could not update — showing saved copy, tap ↻');
+      else{l.style.display='block';l.textContent='Could not load: '+m;}});}
 document.getElementById('syncBtn').onclick=function(){var b=this;b.disabled=true;b.textContent='Syncing…';
   google.script.run.withSuccessHandler(function(m){b.disabled=false;b.textContent='Sync now';load();})
   .withFailureHandler(function(e){b.disabled=false;b.textContent='Sync now';alert('Sync failed: '+e.message);}).syncFromWeb(TOK);};
 // ── Log out: back to the sign-in screen (clears the saved sign-in)
 function lmiAuth(k){var a=document.createElement('a');a.href='https://listmyindia.org/mytracker/?logout=1';a.target='_top';a.rel='noopener';
   document.body.appendChild(a);a.click();a.remove();}
-load();
+var _spdOut=lmiAuth;lmiAuth=function(k){try{if(SPD.db)SPD.db.close();indexedDB.deleteDatabase('lmiTrackerCache');}catch(e){}_spdOut(k);};
+load(1);
 </script>
 <script src="lmi-info.js?v=4"></script>
 <script src="lmi-forecast.js?v=1"></script>
