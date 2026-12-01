@@ -1,5 +1,7 @@
-/* List My India™ — Founder Tracker add-on: Leads → dated updates with Add / Edit / Delete (v1, 1 Dec 2026)
- * Loaded by one line before </body> in mytracker/dash.html (after leadwa.js):  <script src="leadupd.js?v=1"></script>
+/* List My India™ — Founder Tracker add-on: Leads → dated updates with Add / Edit / Delete (v2, 2 Dec 2026)
+ * Loaded by one line before </body> in mytracker/dash.html (after leadwa.js):  <script src="leadupd.js?v=2"></script>
+ * v2: "＋ Add lead" opens the SAME form as an existing lead (Mobile + WhatsApp no. + dated first update), and the
+ *     form's main Save also stores any changed numbers and any update typed but not yet added.
  * Data = D.leadUps (LeadUpdates.gs → Leads tab column W "Updates log"). Saves via ?api=leadUp.
  * Every update has a calendar date (date picker, defaults to today; can be changed when adding or editing).
  * Lead form: the "Latest Update" box becomes an "📝 Updates" list. Table (computer) / cards (phone) show the latest
@@ -104,16 +106,71 @@
     post({ r: row, del: i, o: u.x }, function () { redraw(row); ldToast('Update deleted'); }, function (m) { busy(b, 0); ldToast(m, 1); });
   };
 
-  // ── Lead form: swap the "Latest Update" box for the updates list (existing leads only)
+  // ── Lead form: swap the "Latest Update" box for the updates list. New leads get the same form:
+  //    Mobile / WhatsApp no. at the top and a dated first update; everything is stored by the main Save.
+  function newNums() {
+    return '<div class="lwah" id="lwah"><div class="row"><label><span>Mobile (calls)</span><input id="lw_m" inputmode="tel" placeholder="10-digit mobile"></label>' +
+      '<label><span>WhatsApp no. (if different)</span><input id="lw_w" inputmode="tel" placeholder="same as mobile"></label></div>' +
+      '<div class="note" style="margin-top:8px">Saved with the lead when you tap <b>Save</b>. The IITF WhatsApp message is set up automatically.</div></div>';
+  }
+  function newPanel() {
+    return '<div class="luph">📝 Updates <span>first update</span></div>' +
+      '<div class="lupadd" style="border-top:0;padding-top:0"><textarea class="lupta" id="lupnew" rows="2" placeholder="What happened? Next step?" oninput="lupGrow(this)"></textarea>' +
+      '<div class="lupr"><label for="lupdt">Date</label><input type="date" class="lupd" id="lupdt" value="' + today() + '" max="2100-12-31">' +
+      '<span class="note" style="margin-left:auto">Saved with the lead when you tap Save</span></div></div>';
+  }
   var _edit = ldEdit;
   ldEdit = function (row) {
     _edit.apply(this, arguments);
-    if (!row || !D.leadUps || D.leadUps.error) return;
+    var ups = D.leadUps && !D.leadUps.error;
+    if (!row) {
+      var form = document.querySelector('#le .lform');
+      if (form && !document.getElementById('lwah')) { var nb = document.createElement('div'); nb.innerHTML = newNums(); form.parentNode.insertBefore(nb.firstChild, form); }
+    }
+    if (!ups) return;
     var f = document.getElementById('f_' + ldi(KCOL)); if (!f) return;
     var lab = f.closest('label'), box = document.createElement('div'); box.className = 'lup'; box.id = 'lup';
-    box.innerHTML = panel(row);
+    box.innerHTML = row ? panel(row) : newPanel();
     if (lab) lab.parentNode.replaceChild(box, lab); else f.parentNode.replaceChild(box, f);
-    var form = document.querySelector('#le .lform'); if (form && box.parentNode === form) box.style.gridColumn = '1/-1';
+    var fm = document.querySelector('#le .lform'); if (fm && box.parentNode === fm) box.style.gridColumn = '1/-1';
+  };
+
+  // ── One Save for everything: lead fields → numbers (if changed) → update typed in the box (if any)
+  function num10(x) { x = String(x || '').replace(/\D/g, ''); if (x.length === 12 && x.indexOf('91') === 0) x = x.slice(2); if (x.length === 11 && x.charAt(0) === '0') x = x.slice(1); return x; }
+  function call(api, d) {
+    return fetch(LMI_API + '?api=' + api + '&tok=' + encodeURIComponent(TOK) + '&d=' + encodeURIComponent(JSON.stringify(d)), { credentials: 'omit', redirect: 'follow' })
+      .then(function (r) { return r.json(); }).then(function (o) { if (!o.ok) throw new Error(o.error); return JSON.parse(o.r); });
+  }
+  var _submit = ldSubmit;
+  ldSubmit = function (row) {
+    var $ = function (id) { return document.getElementById(id); };
+    var m = $('lw_m'), w = $('lw_w'), nt = $('lupnew'), dt = $('lupdt');
+    var mv = m ? num10(m.value) : '', wv = w ? num10(w.value) : '', tv = nt ? nt.value.trim() : '', dv = dt && dt.value ? dt.value : today();
+    if ((mv && !/^[6-9]\d{9}$/.test(mv)) || (wv && !/^[6-9]\d{9}$/.test(wv))) { ldToast('Mobile / WhatsApp no. must be a 10-digit Indian mobile number', 1); return; }
+    var cur = (row && D.leadsWa && D.leadsWa[row]) || { m: '', w: '' };
+    var needNums = !!(m || w) && (mv !== (cur.m || '') || wv !== (cur.w || ''));
+    if (row && !needNums && !tv) return _submit.apply(this, arguments);       // nothing extra → normal save
+    var v = {}; LD_FORM.forEach(function (h) { var e = $('f_' + ldi(h)); if (e) v[h] = e.value === '__new' ? '' : e.value; });
+    if (!String(v.Name || '').trim()) { ldToast('Please enter a name', 1); return; }
+    var b = $('ldsave'); b.disabled = true; b.textContent = 'Saving…';
+    var r = row, step = 'lead';
+    call('leadSave', { r: row, v: v }).then(function (j) {
+      D.leads = j.leads; r = j.row || row;
+      if (!needNums) return;
+      step = 'numbers';
+      var d = { r: r }; if (m) d.m = mv; if (w) d.w = wv;
+      return call('leadWaSave', d).then(function (j2) { if (j2.leadsWa) D.leadsWa = j2.leadsWa; });
+    }).then(function () {
+      if (!tv) return;
+      step = 'update';
+      return call('leadUp', { r: r, add: tv, dt: dv }).then(function (j3) { if (j3.leadUps) D.leadUps = j3.leadUps; if (j3.leads) D.leads = j3.leads; });
+    }).then(function () {
+      ldClose(); LF.st = 'All'; LF.due = false; if (!row) LF.q = ''; render(); ldToast(row ? 'Saved ✓' : 'Lead added ✓');
+    }).catch(function (e) {
+      var msg = String((e && e.message) || 'Network problem — please try again');
+      if (step === 'lead') { b.disabled = false; b.textContent = 'Save'; ldToast(msg, 1); return; }
+      ldClose(); render(); ldToast('Lead saved, but the ' + step + ' did not save: ' + msg + ' — open the lead and try again', 1);
+    });
   };
 
   // ── Search also looks inside every update, not just the latest one
