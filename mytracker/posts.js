@@ -2,6 +2,8 @@
  * Loaded by one line before </body> in mytracker/dash.html:  <script src="posts.js?v=1"></script>
  * Data = D.posts (Code.gs → postsData_ → "LMI Post Schedule" sheet: tab Schedule = automatic posts, tab Manual_Posts = by-hand posts).
  * v2 (29 Nov 2026): date slider.
+ * v3 (2 Dec 2026): the four summary boxes are clickable (Auto waiting / Auto posted / Manual to do / Next up) and open that list;
+ *     to-do lists show the longest-pending post first, done lists the latest first; overdue manual posts show how many days.
  */
 (function () {
   if (typeof TABS === 'undefined' || typeof render !== 'function') return;
@@ -36,10 +38,13 @@
     '.pd.fin{background:#F1FAF3;border-color:#BFE3C9}.pd.fin .ct{color:#1B7F3B}' +
     '.pd.off{background:#F4F6FA;color:#B4BDD0;cursor:default;border-style:dashed;pointer-events:none}.pd.off .wd,.pd.off .dn{color:#B4BDD0}' +
     '.pd.td{box-shadow:0 0 0 2px #F2A900}.pd.sel{background:var(--navy);border-color:var(--navy);color:#fff}.pd.sel .wd,.pd.sel .ct{color:#fff}' +
+    '.grid .tile.pon{outline:3px solid var(--blue);outline-offset:-1px;box-shadow:0 6px 18px rgba(0,70,191,.18)}' +
+    '.phd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#EEF3FF;border:1px solid #C9D6F5;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:var(--navy)}.phd b{font-weight:700}' +
+    '.pc.nx{box-shadow:0 0 0 3px var(--blue)}' +
     '.pwarn{background:#FFF8E1;border:1px solid #F2A900;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:#5A3D00}';
   document.head.appendChild(css);
 
-  var VIEW = 'agenda', FIL = 'up', SD = '', SX = null, OPEN = {}, TH = window._pth = window._pth || {}, Q = [];
+  var VIEW = 'agenda', FIL = 'up', SD = '', SX = null, MODE = '', NX = '', OPEN = {}, TH = window._pth = window._pth || {}, Q = [];
   var PF = { ig_reel: 'Instagram Reel', ig_story: 'Instagram Story', ig_photo: 'Instagram post', ig_photo_story: 'Instagram Story (photo)', fb_photo: 'Facebook photo', fb_video: 'Facebook video',
     li_image: 'LinkedIn (personal)', li_video: 'LinkedIn (personal)', li_text: 'LinkedIn (personal)', th_image: 'Threads', th_video: 'Threads', th_text: 'Threads',
     li_page: 'LinkedIn Page', gbp: 'Google Business Profile', lmi: 'List My India platform', wa: 'WhatsApp national', wa17: 'WhatsApp 201017' };
@@ -50,6 +55,9 @@
   function dayLabel(w) { var p = String(w).slice(0, 10).split('-'); if (p.length < 3) return esc(w); var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return DN[d.getUTCDay()] + ' ' + (+p[2]) + ' ' + MN[+p[1] - 1]; }
   function timeOf(w) { var h = +String(w).slice(11, 13), m = String(w).slice(14, 16); if (isNaN(h)) return ''; return ((h + 11) % 12 + 1) + ':' + m + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function pfName(p) { return PF[p] || p; }
+  // Next up = the next post not yet done that is due from now on (overdue ones are under Manual — to do); else the oldest pending.
+  function nextUp(items) { var now = istNow(), p = items.filter(function (x) { return !x.fin && !x.bad; }); return p.filter(function (x) { return x.when >= now; })[0] || p[0]; }
+  function daysLate(w, now) { var a = Date.parse(String(w).slice(0, 10) + 'T00:00:00Z'), b = Date.parse(String(now).slice(0, 10) + 'T00:00:00Z'); return isNaN(a) || isNaN(b) ? 0 : Math.max(0, Math.round((b - a) / 864e5)); }
 
   function norm() {
     var now = istNow(), out = [];
@@ -61,9 +69,9 @@
         fin: /^POSTED/.test(st), bad: /^FAILED/.test(st), canApprove: !st, appr: a.appr, res: a.res, note: st });
     });
     (P().manual || []).forEach(function (m) {
-      var fin = m.done === 'Y', od = !fin && m.when < now;
+      var fin = m.done === 'Y', od = !fin && m.when < now, odd = od ? daysLate(m.when, now) : 0;
       out.push({ kind: 'manual', key: 'm' + m.r, r: m.r, when: m.when, pf: m.pf, name: m.content, title: m.content, file: m.file, cap: m.cap,
-        st: fin ? 'Done ✓' : od ? 'Overdue — not marked done' : 'To post by hand', sk: fin ? 'ok' : od ? 'od' : 'wt', fin: fin, od: od, bad: false, note: m.note, link: m.link });
+        st: fin ? 'Done ✓' : od ? (odd ? 'Overdue · ' + odd + ' day' + (odd > 1 ? 's' : '') : 'Overdue · today') : 'To post by hand', sk: fin ? 'ok' : od ? 'od' : 'wt', fin: fin, od: od, odd: odd, bad: false, note: m.note, link: m.link });
     });
     out.sort(function (a, b) { return a.when < b.when ? -1 : a.when > b.when ? 1 : (a.kind < b.kind ? -1 : 1); });
     return out;
@@ -100,12 +108,13 @@
     var queued = ap.filter(function (x) { return !x.fin && !x.bad && x.appr === 'Y'; }).length, held = ap.filter(function (x) { return !x.fin && !x.bad && x.appr !== 'Y'; }).length;
     var posted = ap.filter(function (x) { return x.fin; }).length, failed = ap.filter(function (x) { return x.bad; }).length;
     var mp = ma.filter(function (x) { return !x.fin; }).length, od = ma.filter(function (x) { return x.od; }).length, md = ma.filter(function (x) { return x.fin; }).length;
-    var nxt = items.filter(function (x) { return !x.fin; })[0];
+    var nxt = nextUp(items);
+    var on = function (m) { return MODE === m ? ' pon' : ''; };
     return '<div class="grid">' +
-      tile('Auto — waiting', num(queued), held ? held + ' not approved yet' : 'all approved', '', held ? 'alert' : '') +
-      tile('Auto — posted', num(posted), failed ? failed + ' failed' : 'no failures', '', failed ? 'alert' : '') +
-      tile('Manual — to do', num(mp), od ? od + ' overdue' : md + ' done so far', '', od ? 'alert' : '') +
-      tile('Next up', nxt ? esc(dayLabel(nxt.when)) + ' · ' + timeOf(nxt.when) : '—', nxt ? esc(pfName(nxt.pf)) + ' · ' + esc((nxt.name || '').slice(0, 40)) : 'nothing pending', '') + '</div>';
+      tile('Auto — waiting', num(queued + held), held ? held + ' not approved yet' : 'all approved', '!pstTile(\'aw\')', (held ? 'alert' : '') + on('aw')) +
+      tile('Auto — posted', num(posted), failed ? failed + ' failed' : 'no failures', '!pstTile(\'ap\')', (failed ? 'alert' : '') + on('ap')) +
+      tile('Manual — to do', num(mp), od ? od + ' overdue' : md + ' done so far', '!pstTile(\'mt\')', (od ? 'alert' : '') + on('mt')) +
+      tile('Next up', nxt ? esc(dayLabel(nxt.when)) + ' · ' + timeOf(nxt.when) : '—', nxt ? esc(pfName(nxt.pf)) + ' · ' + esc((nxt.name || '').slice(0, 40)) : 'nothing pending', nxt ? '!pstTile(\'nx\')' : '', on('nx')) + '</div>';
   }
 
 
@@ -125,15 +134,16 @@
     }
     return '<div class="pstrip" id="pstrip">' + h + '</div>';
   }
-  window.pstDay = function (d) { SD = d; if (d) FIL = 'all'; render(); };
+  window.pstDay = function (d) { SD = d; NX = ''; if (d) FIL = 'all'; if (MODE === 'nx') MODE = ''; render(); };
 
   function agenda(items) {
     var list = items.filter(function (x) { return SD ? dayOf(x.when) === SD : FIL === 'all' ? true : FIL === 'done' ? x.fin : !x.fin; });
+    if (!SD && FIL === 'done') list = list.slice().reverse();                 // done: latest first; to do: longest pending first
     if (!list.length) return '<div class="card" style="text-align:center;color:var(--mute)">Nothing here.</div>';
     var h = '', cur = '', cnt = {}; list.forEach(function (x) { var d = dayOf(x.when); cnt[d] = (cnt[d] || 0) + 1; });
     list.forEach(function (x) { var d = dayOf(x.when);
       if (d !== cur) { cur = d; h += '<div class="pday">' + dayLabel(x.when) + '<span>' + cnt[d] + ' post' + (cnt[d] > 1 ? 's' : '') + (d === istNow().slice(0, 10) ? ' · today' : '') + '</span></div>'; }
-      h += cardHtml(x); });
+      h += cardHtml(x).replace('<div class="pc', '<div class="pc' + (x.key === NX ? ' nx' : '')); });
     return h;
   }
 
@@ -163,14 +173,32 @@
     if (VIEW === 'media') return h + media(items);
     var sel = VIEW === 'auto' ? items.filter(function (x) { return x.kind === 'auto'; }) : VIEW === 'manual' ? items.filter(function (x) { return x.kind === 'manual'; }) : items;
     if (SD && !sel.some(function (x) { return dayOf(x.when) === SD; })) SD = '';
+    if (MODE) {
+      var T = { aw: ['Auto posts not posted yet', 'earliest first'], ap: ['Auto posts already posted', 'latest first'], mt: ['Manual posts still to do', 'longest pending first'], nx: ['Next post due', 'highlighted'] }[MODE];
+      var nOd = sel.filter(function (x) { return x.od; }).length;
+      h += '<div class="phd" id="phd"><span>Showing: <b>' + T[0] + '</b> — ' + T[1] + (MODE === 'mt' && nOd ? ' · <b class="neg">' + nOd + ' overdue</b>' : '') + '</span><button class="pbtn" onclick="pstTile(\'\')">✕ Show everything</button></div>';
+    }
     h += strip(sel) + agenda(sel);
     h += '<div class="note" style="margin-top:10px">Auto = posted by the 10-minute scheduler (needs <b>Approved</b>). Manual = you post by hand (WhatsApp channels, LinkedIn Page, Google Business Profile, List My India platform) — tap <b>Copy</b>, post, then <b>Mark done</b>. Everything is stored in the Google Sheet <a class="lk" target="_blank" rel="noopener" href="' + esc(p.sheet || '#') + '">LMI Post Schedule</a> (tabs Schedule and Manual_Posts); edits there show here after ↻ Refresh.</div>';
     return h;
   };
 
   function find(key) { return norm().filter(function (x) { return x.key === key; })[0]; }
-  window.pstView = function (v) { VIEW = v; render(); };
-  window.pstFil = function (f) { FIL = f; render(); };
+  window.pstView = function (v) { VIEW = v; MODE = ''; NX = ''; render(); };
+  window.pstFil = function (f) { FIL = f; MODE = ''; NX = ''; render(); };
+  // Summary boxes → open that list. aw = auto not posted, ap = auto posted, mt = manual to do, nx = next post.
+  window.pstTile = function (m) {
+    MODE = m; NX = ''; SD = ''; SX = null;
+    if (m === 'aw') { VIEW = 'auto'; FIL = 'up'; }
+    else if (m === 'ap') { VIEW = 'auto'; FIL = 'done'; }
+    else if (m === 'mt') { VIEW = 'manual'; FIL = 'up'; }
+    else if (m === 'nx') { var n = nextUp(norm()); VIEW = 'agenda'; FIL = 'up'; if (n) { SD = dayOf(n.when); NX = n.key; } }
+    else { VIEW = 'agenda'; FIL = 'up'; }
+    render();
+    var t = document.getElementById(NX ? 'pc_' + NX : 'phd') || document.querySelector('#view .pbar');
+    if (t && m) setTimeout(function () { var hd = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hd')) || 0;
+      window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - hd - 70, behavior: 'smooth' }); }, 30);
+  };
   window.pstToggle = function (k) { OPEN[k] = !OPEN[k]; var e = document.getElementById('pcap_' + k); if (e) e.classList.toggle('on', !!OPEN[k]); render(); };
   window.pstCopy = function (k, btn) {
     var x = find(k); if (!x || !x.cap) return;
