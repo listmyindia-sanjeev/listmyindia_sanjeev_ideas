@@ -1,0 +1,314 @@
+/* List My India™ — Founder Tracker add-on: CALENDAR (v1, 2 Dec 2026)
+ * Loaded by one line before </body> in mytracker/dash.html:  <script src="cal.js?v=1"></script>
+ * Layers: Google Calendar (smile.sanjeev@gmail.com) · Zoho Bookings · tracker-only meetings (Apps Script Calendar.gs → api=calData)
+ *         + lead follow-ups read from D.leads (Next follow-up) — Done / Reschedule write back through the existing leadSave / leadUp APIs.
+ * Needs: Calendar.gs deployed, plus the Leads add-ons already installed (leadupd.js) for dated updates.
+ */
+(function () {
+  if (typeof TABS === 'undefined' || typeof render !== 'function') return;
+  if (!TABS.some(function (t) { return t[0] === 'cal'; })) {
+    var at = -1; TABS.forEach(function (t, i) { if (t[0] === 'leads') at = i; });
+    TABS.splice(at >= 0 ? at + 1 : TABS.length, 0, ['cal', 'Calendar']);
+  }
+  if (typeof ICON !== 'undefined') ICON.cal = '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="2"/>';
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.cbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.cbar .sp{flex:1}' +
+    '.cbtn{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:999px;padding:7px 13px;font:600 13px Poppins,system-ui,sans-serif;cursor:pointer;white-space:nowrap}' +
+    '.cbtn.on{background:var(--navy);color:#fff;border-color:var(--navy)}.cbtn.pr{background:var(--blue);color:#fff;border-color:var(--blue)}.cbtn.wa{background:#25D366;color:#fff;border-color:#25D366}.cbtn:disabled{opacity:.5}' +
+    '.cttl{font:700 16px Poppins,system-ui,sans-serif;color:var(--navy);margin:0 6px;min-width:150px;text-align:center}' +
+    '.clay{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.clay button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font:600 12.5px Poppins,system-ui,sans-serif;color:var(--mute);cursor:pointer}' +
+    '.clay button.on{color:#fff;border-color:transparent}.clay button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}' +
+    '.cwarn{background:#FFF8E1;border:1px solid #F2A900;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:12.5px;color:#5A3D00}' +
+    '.cover{background:#FFF5F5;border:1px solid #F3C1C1;border-radius:12px;padding:10px 12px;margin:0 0 12px}.cover h4{margin:0 0 6px;font:700 14px Poppins,system-ui,sans-serif;color:var(--bad)}' +
+    '.cfu{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #F7DADA;font-size:13px}.cfu:first-of-type{border-top:0}.cfu b{font-weight:600}.cfu small{color:var(--mute)}' +
+    '.cday{font:700 13px Poppins,system-ui,sans-serif;color:var(--navy);margin:14px 0 6px}.cday span{font-weight:500;color:var(--mute);font-size:12px;margin-left:6px}.cday.td{color:var(--blue)}' +
+    '.cit{display:flex;gap:10px;background:#fff;border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:8px 12px;margin:0 0 6px;cursor:pointer}.cit:hover{border-color:var(--blue)}' +
+    '.cit .t{flex:0 0 66px;font:600 12.5px Poppins,system-ui,sans-serif;color:var(--mute)}.cit .m{flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere}.cit .m b{font-weight:600}.cit .m small{display:block;color:var(--mute);font-size:12px}' +
+    '.cg{border-left-color:#0046BF}.cz{border-left-color:#0E8A4B}.cf{border-left-color:#D35400}.cf.ov{border-left-color:#C62828;background:#FFF9F9}.ct{border-left-color:#5B6478}' +
+    '.cmo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cmh{font:600 11px Poppins,system-ui,sans-serif;color:var(--mute);text-align:center;text-transform:uppercase;padding:2px 0}' +
+    '.cdc{min-height:74px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 4px;cursor:pointer;overflow:hidden}.cdc:hover{border-color:var(--blue)}.cdc.off{background:#F7F8FB;opacity:.65}.cdc.td{box-shadow:0 0 0 2px #F2A900}.cdc.sel{border-color:var(--blue)}' +
+    '.cdc .n{font:700 12px Poppins,system-ui,sans-serif;color:var(--navy)}.cdc .e{display:block;font-size:10.5px;line-height:1.35;border-radius:4px;padding:0 4px;margin-top:2px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.cdc .e.cg{background:#0046BF}.cdc .e.cz{background:#0E8A4B}.cdc .e.cf{background:#D35400}.cdc .e.cf.ov{background:#C62828}.cdc .e.ct{background:#5B6478}.cdc .mo{font-size:10.5px;color:var(--mute)}' +
+    '@media(max-width:759px){.cdc{min-height:54px}.cdc .e{font-size:9.5px}.cdc .e span{display:none}.cdc .e{height:6px;padding:0}}' +
+    '.cwk{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:900px){.cwk{grid-template-columns:repeat(7,minmax(0,1fr))}}' +
+    '.cwk .cd{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px}.cwk .cd.td{box-shadow:0 0 0 2px #F2A900}.cwk .cd h5{margin:0 0 4px;font:700 12px Poppins,system-ui,sans-serif;color:var(--navy)}' +
+    '.cwk .cit{padding:5px 8px;margin:0 0 4px}.cwk .cit .t{flex-basis:auto}' +
+    '.cdr h3{margin:0 0 2px;font:700 16px Poppins,system-ui,sans-serif}.cdr .sub{font-size:12px;color:var(--mute);margin:0 0 10px}' +
+    '.cdd{border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:10px 12px;margin:0 0 8px;background:#fff}.cdd .h{font:600 14px Poppins,system-ui,sans-serif}.cdd .s{font-size:12.5px;color:var(--mute);margin-top:3px;line-height:1.5;overflow-wrap:anywhere}.cdd .b{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}' +
+    '.cslots{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.cslots button{border:1px solid #BFE3C9;background:#F1FAF3;color:#1B7F3B;border-radius:8px;padding:5px 10px;font:600 12.5px Poppins,system-ui,sans-serif;cursor:pointer}' +
+    '.cfrm{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cfrm label{display:flex;flex-direction:column;gap:4px;min-width:0}.cfrm label.full{grid-column:1/-1}.cfrm span{font-size:11.5px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}' +
+    '.cfrm input,.cfrm select,.cfrm textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px;font:14px Poppins,system-ui,sans-serif;background:#fff;color:var(--ink)}.cfrm label.chk{flex-direction:row;align-items:center;gap:8px}.cfrm label.chk input{width:auto}.cfrm label.chk span{text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}';
+  document.head.appendChild(css);
+
+  var SRC = { g: ['Google', '#0046BF', 'cg'], z: ['Zoho Bookings', '#0E8A4B', 'cz'], f: ['Lead follow-ups', '#D35400', 'cf'], t: ['Tracker-only', '#5B6478', 'ct'] };
+  var LAY = { g: 1, z: 1, f: 1, t: 1 };
+  var V = window.innerWidth < 760 ? 'agenda' : 'month', ANCH = '', CD = null, KEY = '', BUSY = false, REG = {}, DREG = {}, DAYSEL = '';
+  function get(k) { return DREG[k] || REG[k]; }
+  var DNS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MNL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  function today() { try { return new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 10); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  function nowT() { try { return new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(11, 16); } catch (e) { return '10:00'; } }
+  function pdt(iso) { var p = iso.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function ymd(d) { return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
+  function add(iso, n) { return ymd(new Date(pdt(iso).getTime() + n * 864e5)); }
+  function wkStart(iso) { var d = pdt(iso), w = (d.getUTCDay() + 6) % 7; return add(iso, -w); }          // Monday
+  function dlab(iso) { var d = pdt(iso); return DNS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MN[d.getUTCMonth()]; }
+  function t12(t) { if (!t) return ''; var h = +t.slice(0, 2); return ((h + 11) % 12 + 1) + ':' + t.slice(3, 5) + ' ' + (h >= 12 ? 'PM' : 'AM'); }
+  function nextSlot() { var n = nowT(), h = +n.slice(0, 2), m = +n.slice(3); if (m < 30) return ('0' + h).slice(-2) + ':30'; return h >= 23 ? '23:30' : ('0' + (h + 1)).slice(-2) + ':00'; }
+  function addMin(t, m) { var x = Math.min(1439, +t.slice(0, 2) * 60 + +t.slice(3, 5) + m); return ('0' + Math.floor(x / 60)).slice(-2) + ':' + ('0' + (x % 60)).slice(-2); }
+  function api(name, d) {
+    return fetch(LMI_API + '?api=' + name + '&tok=' + encodeURIComponent(TOK) + '&d=' + encodeURIComponent(JSON.stringify(d)), { credentials: 'omit', redirect: 'follow' })
+      .then(function (r) { return r.json(); }).then(function (o) { if (!o.ok) throw new Error(o.error); return JSON.parse(o.r); });
+  }
+  function msg(e) { return String(e && e.message || 'Network problem — please try again'); }
+
+  // ── data
+  function range() {
+    var a = ANCH || today();
+    if (V === 'agenda') return [add(today(), -1), add(today(), 35)];
+    if (V === 'week') { var w = wkStart(a); return [w, add(w, 6)]; }
+    var s = wkStart(a.slice(0, 8) + '01'); return [s, add(s, 41)];
+  }
+  function load(force) {
+    var r = range(), k = r[0] + '|' + r[1]; if (!force && KEY === k && CD) return; if (BUSY) return; KEY = k; BUSY = true;
+    api('calData', { from: r[0], to: r[1] }).then(function (o) { CD = o; BUSY = false; paint(); })
+      .catch(function (e) { BUSY = false; CD = { ev: [], conn: {}, err: { app: msg(e) } }; paint(); });
+  }
+  function leadWa(row) { var w = (D.leadsWa || {})[row] || {}; return String(w.w || w.m || ''); }
+  function fus() {
+    var out = [], td = today(); if (!D.leads) return out;
+    D.leads.rows.forEach(function (r) {
+      var f = ldv(r, 'Next follow-up'), st = ldv(r, 'Stage'); if (!f || /^(converted|not interested)$/i.test(st)) return;
+      var ups = (D.leadUps || {})[r[0]] || [], lu = ups.length ? ups[ups.length - 1].x : ldv(r, 'Latest Update');
+      out.push({ src: 'f', id: 'f' + r[0], title: ldv(r, 'Name'), date: f, st: '', en: '', allDay: true, row: r[0], stage: st, up: lu, over: f < td, mob: leadWa(r[0]) });
+    });
+    return out;
+  }
+  function items() {
+    var out = [];
+    if (CD) CD.ev.forEach(function (e) {
+      if (!LAY[e.src]) return;
+      out.push({ src: e.src, id: e.id, title: e.title, date: e.start.slice(0, 10), st: e.start.length > 10 ? e.start.slice(11, 16) : '', en: e.end && e.end.length > 10 ? e.end.slice(11, 16) : '', allDay: e.start.length <= 10, e: e });
+    });
+    if (LAY.f) fus().forEach(function (x) { out.push(x); });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.st || '') < (b.st || '') ? -1 : (a.st || '') > (b.st || '') ? 1 : 0; });
+    return out;
+  }
+  function onDay(all, d) { return all.filter(function (x) { return x.date === d; }); }
+
+  // ── pieces
+  function cls(x) { return SRC[x.src][2] + (x.over ? ' ov' : ''); }
+  function itemRow(x, i) {
+    REG['i' + i] = x;
+    var sub = x.src === 'f' ? (x.stage ? esc(x.stage) : '') + (x.up ? ' · ' + esc(x.up.slice(0, 80)) : '') : (x.e && x.e.guests ? esc(x.e.guests.slice(0, 70)) : '');
+    return '<div class="cit ' + cls(x) + '" onclick="calOpen(\'i' + i + '\')"><div class="t">' + (x.allDay ? (x.src === 'f' ? (x.over ? '⚠ overdue' : '⏰') : 'All day') : t12(x.st)) + '</div><div class="m"><b>' + esc(x.title) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>';
+  }
+  function head() {
+    var a = ANCH || today(), ttl;
+    if (V === 'agenda') ttl = 'Next 5 weeks'; else if (V === 'week') ttl = dlab(wkStart(a)) + ' – ' + dlab(add(wkStart(a), 6)); else ttl = MNL[+a.slice(5, 7) - 1] + ' ' + a.slice(0, 4);
+    return '<div class="cbar">' + (V === 'agenda' ? '' : '<button class="cbtn" onclick="calNav(-1)">‹</button><span class="cttl">' + esc(ttl) + '</span><button class="cbtn" onclick="calNav(1)">›</button>') +
+      '<button class="cbtn" onclick="calToday()">Today</button><span class="sp"></span>' +
+      [['agenda', 'Agenda'], ['week', 'Week'], ['month', 'Month']].map(function (v) { return '<button class="cbtn' + (V === v[0] ? ' on' : '') + '" onclick="calView(\'' + v[0] + '\')">' + v[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="cbar"><button class="cbtn pr" onclick="calForm()">＋ Add meeting</button><button class="cbtn wa" onclick="calWa()">📲 WhatsApp today\'s agenda</button><button class="cbtn" onclick="calRefresh()">↻ Refresh</button></div>';
+  }
+  function layers(all) {
+    var cnt = { g: 0, z: 0, f: 0, t: 0 }; (CD ? CD.ev : []).forEach(function (e) { cnt[e.src]++; }); cnt.f = fus().length;
+    return '<div class="clay">' + Object.keys(SRC).map(function (k) { return '<button class="' + (LAY[k] ? 'on' : '') + '" style="' + (LAY[k] ? 'background:' + SRC[k][1] : '') + '" onclick="calLay(\'' + k + '\')"><i style="background:' + (LAY[k] ? '#fff' : SRC[k][1]) + '"></i>' + SRC[k][0] + ' ' + cnt[k] + '</button>'; }).join('') + '</div>';
+  }
+  function warns() {
+    if (!CD) return ''; var h = '', c = CD.conn || {}, er = CD.err || {};
+    if (er.app) h += '<div class="cwarn">Could not load the calendar: ' + esc(er.app) + (/unknown|api/i.test(er.app) ? ' — Calendar.gs is probably not installed yet (run install-cal.sh).' : '') + '</div>';
+    if (!c.g && !er.app) h += '<div class="cwarn">Google Calendar (smile.sanjeev@gmail.com) is not connected yet — follow the one-time steps at the top of Calendar.gs. New meetings will be saved tracker-only until then.</div>';
+    if (!c.z && !er.app) h += '<div class="cwarn">Zoho Bookings (sanjeev@listmyindia.com) is not connected yet — see step B at the top of Calendar.gs.</div>';
+    if (er.g) h += '<div class="cwarn">' + esc(er.g) + '</div>'; if (er.z) h += '<div class="cwarn">' + esc(er.z) + '</div>'; if (er.t) h += '<div class="cwarn">' + esc(er.t) + '</div>';
+    return h;
+  }
+  function overdue() {
+    var o = fus().filter(function (x) { return x.over; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (!LAY.f || !o.length) return '';
+    return '<div class="cover"><h4>⚠ ' + o.length + ' follow-up' + (o.length > 1 ? 's' : '') + ' overdue</h4>' + o.slice(0, 5).map(function (x, i) {
+      REG['o' + i] = x;
+      return '<div class="cfu"><span><b>' + esc(x.title) + '</b> <small>' + esc(x.stage) + ' · due ' + esc(dlab(x.date)) + '</small></span><span><button class="cbtn pr" onclick="calDone(\'o' + i + '\')">✓ Done</button> <button class="cbtn" onclick="calResched(\'o' + i + '\')">Reschedule</button></span></div>';
+    }).join('') + (o.length > 5 ? '<div class="cfu"><small>…and ' + (o.length - 5) + ' more — open the day or use the Leads tab</small><button class="cbtn" onclick="calOverAll()">Show all</button></div>' : '') + '</div>';
+  }
+  function vAgenda(all) {
+    var td = today(), end = add(td, 35), list = all.filter(function (x) { return x.date >= td && x.date <= end; }), h = '', cur = '', n = 0;
+    if (!list.length) return '<div class="card" style="text-align:center;color:var(--mute)">Nothing scheduled in the next 5 weeks.</div>';
+    list.forEach(function (x) { if (x.date !== cur) { cur = x.date; var c = onDay(list, cur).length; h += '<div class="cday' + (cur === td ? ' td' : '') + '">' + dlab(cur) + '<span>' + c + ' item' + (c > 1 ? 's' : '') + (cur === td ? ' · today' : '') + '</span></div>'; } h += itemRow(x, n++); });
+    return h;
+  }
+  function vWeek(all) {
+    var w = wkStart(ANCH || today()), td = today(), h = '<div class="cwk">', n = 100;
+    for (var i = 0; i < 7; i++) { var d = add(w, i), l = onDay(all, d); h += '<div class="cd' + (d === td ? ' td' : '') + '"><h5>' + dlab(d) + '</h5>' + (l.length ? l.map(function (x) { return itemRow(x, n++); }).join('') : '<div class="note">—</div>') + '</div>'; }
+    return h + '</div>';
+  }
+  function vMonth(all) {
+    var a = ANCH || today(), mo = a.slice(0, 7), s = wkStart(mo + '-01'), td = today(), h = '<div class="cmo">';
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (x) { h += '<div class="cmh">' + x + '</div>'; });
+    for (var i = 0; i < 42; i++) {
+      var d = add(s, i), l = onDay(all, d), off = d.slice(0, 7) !== mo;
+      if (i >= 35 && off && i % 7 === 0) break;
+      h += '<div class="cdc' + (off ? ' off' : '') + (d === td ? ' td' : '') + (d === DAYSEL ? ' sel' : '') + '" onclick="calDay(\'' + d + '\')"><div class="n">' + (+d.slice(8)) + '</div>' +
+        l.slice(0, 3).map(function (x) { return '<span class="e ' + cls(x) + '"><span>' + (x.st ? t12(x.st).replace(':00', '') + ' ' : '') + esc(x.title) + '</span></span>'; }).join('') + (l.length > 3 ? '<div class="mo">+' + (l.length - 3) + ' more</div>' : '') + '</div>';
+    }
+    return h + '</div>';
+  }
+  function freeCard() {
+    return '<div class="card"><h3>Free slots</h3><div class="sub">Open times (10 AM – 7 PM IST) after Google, Zoho Bookings and tracker meetings.</div>' +
+      '<div class="cfrm"><label><span>Date</span><input type="date" id="cfd" value="' + (DAYSEL || today()) + '"></label><label><span>Length</span><select id="cfl"><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="90">1.5 hours</option></select></label></div>' +
+      '<div style="margin-top:10px"><button class="cbtn pr" onclick="calFree()">Find free slots</button></div><div id="cfs"></div></div>';
+  }
+  function html() {
+    REG = {}; var all = items(), h = head() + warns() + layers(all) + (CD ? overdue() : '');
+    if (!CD) return h + '<div id="load" style="display:block;padding:40px;text-align:center;color:var(--mute)">Loading calendar…</div>';
+    var body = V === 'agenda' ? vAgenda(all) : V === 'week' ? vWeek(all) : vMonth(all);
+    return h + body + freeCard() + '<div class="note" style="margin-top:10px">Blue = Google Calendar · green = Zoho Bookings · orange/red = lead follow-ups (from the Leads tab; red = overdue) · grey = tracker-only. Tap anything to open it.</div>';
+  }
+  function paint() { if (TAB !== 'cal') return; var sy = window.scrollY; var v = document.getElementById('view'); if (!v) return; v.innerHTML = html(); window.scrollTo(0, sy); var r = range(); if (KEY !== r[0] + '|' + r[1]) load(); }
+
+  // ── drawer
+  function drawer(title, body) {
+    var P = document.getElementById('cld');
+    if (!P) { P = document.createElement('div'); P.className = 'dr'; P.id = 'cld'; P.innerHTML = '<div class="drp cdr"></div>'; P.onclick = function (e) { if (e.target === P) calClose(); }; document.body.appendChild(P); }
+    P.querySelector('.drp').innerHTML = '<div class="drh"><b>' + esc(title) + '</b><button onclick="calClose()" aria-label="Close">✕</button></div>' + body;
+    P.classList.add('on'); sheetOn(); P.querySelector('.drp').scrollTop = 0;
+  }
+  window.calClose = function () { var P = document.getElementById('cld'); if (P) P.classList.remove('on'); sheetOff(); };
+  function dayItems(d) {
+    var l = onDay(items(), d), td = today();
+    return '<div class="sub">' + l.length + ' item' + (l.length === 1 ? '' : 's') + (d === td ? ' · today' : '') + '</div>' + (l.length ? l.map(function (x, i) { DREG['d' + i] = x; return detail(x, 'd' + i); }).join('') : '<div class="note">Nothing on this day.</div>') +
+      '<div style="margin-top:8px"><button class="cbtn pr" onclick="calForm(\'' + d + '\')">＋ Add meeting on this day</button></div>';
+  }
+  function detail(x, key) {
+    var e = x.e || {}, b = '', s = [];
+    if (x.src === 'f') {
+      if (x.stage) s.push('Stage: ' + esc(x.stage)); if (x.up) s.push(esc(x.up.slice(0, 200))); s.push('Follow-up date: ' + esc(dlab(x.date)) + (x.over ? ' <b class="neg">(overdue)</b>' : ''));
+      if (x.mob) { var m = x.mob.replace(/\D/g, ''); if (m.length === 10) m = '91' + m; b += '<a class="cbtn" href="tel:+' + m + '">📞 Call</a><a class="cbtn wa" target="_blank" rel="noopener" href="https://wa.me/' + m + '">WhatsApp</a>'; }
+      b += '<button class="cbtn pr" onclick="calDone(\'' + key + '\')">✓ Done</button><button class="cbtn" onclick="calResched(\'' + key + '\')">Reschedule</button><button class="cbtn" onclick="calClose();LF.q=\'' + esc(x.title).replace(/'/g, "\\'") + '\';go(\'leads\')">Open lead</button>';
+    } else {
+      s.push((x.allDay ? 'All day' : t12(x.st) + (x.en ? ' – ' + t12(x.en) : '')) + ' · ' + SRC[x.src][0]);
+      if (e.guests) s.push('👤 ' + esc(e.guests)); if (e.loc) s.push('📍 ' + esc(e.loc)); if (e.notes && x.src !== 'z') s.push(esc(e.notes.slice(0, 300)));
+      if (e.meet) b += '<a class="cbtn pr" target="_blank" rel="noopener" href="' + esc(e.meet) + '">Join Meet</a>';
+      if (e.url) b += '<a class="cbtn" target="_blank" rel="noopener" href="' + esc(e.url) + '">Open in Google ↗</a>';
+      if (x.src === 'g' || x.src === 't') b += '<button class="cbtn" style="color:var(--bad)" onclick="calDel(\'' + key + '\')">🗑 Delete</button>';
+      if (x.src === 'z') b += '<a class="cbtn" target="_blank" rel="noopener" href="https://bookings.zoho.in/">Open Zoho Bookings ↗</a>';
+    }
+    return '<div class="cdd ' + cls(x) + '"><div class="h">' + esc(x.title) + '</div><div class="s">' + s.join('<br>') + '</div><div class="b">' + b + '</div></div>';
+  }
+  window.calOpen = function (key) { var x = REG[key]; if (!x) return; DREG.p = x; drawer(x.title, detail(x, 'p')); };
+  window.calDay = function (d) { DAYSEL = d; paint(); drawer(dlab(d), dayItems(d)); };
+  window.calOverAll = function () {
+    var o = fus().filter(function (x) { return x.over; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    drawer('Overdue follow-ups (' + o.length + ')', o.map(function (x, i) { DREG['v' + i] = x; return detail(x, 'v' + i); }).join(''));
+  };
+
+  // ── follow-up actions (write back through the existing Leads APIs)
+  function leadApi(name, d) {
+    return fetch(LMI_API + '?api=' + name + '&tok=' + encodeURIComponent(TOK) + '&d=' + encodeURIComponent(JSON.stringify(d)), { credentials: 'omit', redirect: 'follow' })
+      .then(function (r) { return r.json(); }).then(function (o) { if (!o.ok) throw new Error(o.error); var r = JSON.parse(o.r); if (r.leads) D.leads = r.leads; if (r.leadUps) D.leadUps = r.leadUps; return r; });
+  }
+  window.calDone = function (key) {
+    var x = get(key); if (!x) return; DREG.cur = x; key = 'cur';
+    drawer('Follow-up done — ' + x.title, '<div class="cfrm"><label class="full"><span>What happened? (saved as a dated update)</span><textarea id="cdn" rows="3">Follow-up done.</textarea></label>' +
+      '<label><span>Next follow-up date (optional)</span><input type="date" id="cdd" value="' + add(today(), 3) + '"></label><label class="chk"><input type="checkbox" id="cdx"><span>No next follow-up</span></label></div>' +
+      '<div class="lact"><button class="cbtn" onclick="calClose()">Cancel</button><button class="cbtn pr" id="cdsv" onclick="calDoneGo(\'' + key + '\')">Save</button></div>');
+  };
+  window.calDoneGo = function (key) {
+    var x = DREG.cur, note = (document.getElementById('cdn').value || '').trim() || 'Follow-up done.', nx = document.getElementById('cdx').checked ? '' : (document.getElementById('cdd').value || ''), b = document.getElementById('cdsv');
+    b.disabled = true; b.textContent = 'Saving…';
+    leadApi('leadUp', { r: x.row, add: note, dt: today() }).then(function () { return leadApi('leadSave', { r: x.row, v: { 'Next follow-up': nx } }); })
+      .then(function () { calClose(); paint(); ldToast(nx ? 'Done ✓ — next follow-up ' + dlab(nx) : 'Done ✓'); })
+      .catch(function (e) { b.disabled = false; b.textContent = 'Save'; ldToast(msg(e), 1); });
+  };
+  window.calResched = function (key) {
+    var x = get(key); if (!x) return; DREG.cur = x; key = 'cur';
+    drawer('Reschedule — ' + x.title, '<div class="cfrm"><label><span>New follow-up date</span><input type="date" id="crd" value="' + add(today(), 1) + '"></label><label class="full"><span>Reason (optional)</span><input id="crn" placeholder="e.g. asked to call after Diwali"></label></div>' +
+      '<div class="lact"><button class="cbtn" onclick="calClose()">Cancel</button><button class="cbtn pr" id="crsv" onclick="calReschedGo(\'' + key + '\')">Save</button></div>');
+  };
+  window.calReschedGo = function (key) {
+    var x = DREG.cur, d = document.getElementById('crd').value, why = (document.getElementById('crn').value || '').trim(), b = document.getElementById('crsv');
+    if (!d) { ldToast('Pick a date', 1); return; } b.disabled = true; b.textContent = 'Saving…';
+    leadApi('leadSave', { r: x.row, v: { 'Next follow-up': d } }).then(function () { return leadApi('leadUp', { r: x.row, add: 'Follow-up rescheduled to ' + dlab(d) + (why ? ' — ' + why : ''), dt: today() }); })
+      .then(function () { calClose(); paint(); ldToast('Rescheduled to ' + dlab(d) + ' ✓'); })
+      .catch(function (e) { b.disabled = false; b.textContent = 'Save'; ldToast(msg(e), 1); });
+  };
+
+  // ── add meeting
+  window.calForm = function (d, st, en) {
+    d = d || DAYSEL || today(); st = st || (d === today() ? nextSlot() : '11:00'); en = en || addMin(st, 30);
+    var gOk = !!(CD && CD.conn && CD.conn.g), leads = (D.leads ? D.leads.rows : []).slice().sort(function (a, b) { return ldv(a, 'Name').localeCompare(ldv(b, 'Name')); });
+    drawer('Add meeting', '<div class="cfrm"><label class="full"><span>Title</span><input id="cm_t" placeholder="e.g. Franchise discussion — Rohit"></label>' +
+      '<label><span>Date</span><input type="date" id="cm_d" value="' + d + '"></label><label><span>&nbsp;</span><button class="cbtn" type="button" onclick="calFormSlots()">Find free slots</button></label>' +
+      '<label><span>Start</span><input type="time" id="cm_s" value="' + st + '"></label><label><span>End</span><input type="time" id="cm_e" value="' + en + '"></label>' +
+      '<div class="full" id="cm_sl" style="grid-column:1/-1"></div>' +
+      '<label><span>Guest name</span><input id="cm_gn"></label><label><span>Guest e-mail</span><input type="email" id="cm_ge" placeholder="guest@example.com"></label>' +
+      '<label class="full"><span>Link to lead (optional)</span><select id="cm_l" onchange="calLeadPick()"><option value="">— none —</option>' + leads.map(function (r) { return '<option value="' + r[0] + '">' + esc(ldv(r, 'Name')) + (ldv(r, 'Stage') ? ' · ' + esc(ldv(r, 'Stage')) : '') + '</option>'; }).join('') + '</select></label>' +
+      '<label class="full"><span>Location / notes</span><textarea id="cm_n" rows="2" placeholder="Agenda, address…"></textarea></label>' +
+      '<label class="chk full"><input type="checkbox" id="cm_g"' + (gOk ? ' checked' : ' disabled') + '><span>Create in Google Calendar with a Meet link and e-mail the guest' + (gOk ? '' : ' (connect Google first — saved tracker-only for now)') + '</span></label>' +
+      '<label class="chk full"><input type="checkbox" id="cm_f" checked><span>If a lead is selected: set its follow-up to this date and add a dated update</span></label></div>' +
+      '<div class="lact"><button class="cbtn" onclick="calClose()">Cancel</button><button class="cbtn pr" id="cm_sv" onclick="calSave()">Save meeting</button></div>');
+  };
+  window.calLeadPick = function () {
+    var v = document.getElementById('cm_l').value; if (!v) return; var r = D.leads.rows.filter(function (x) { return String(x[0]) === v; })[0];
+    if (r && !document.getElementById('cm_gn').value) document.getElementById('cm_gn').value = ldv(r, 'Name').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    if (r && !document.getElementById('cm_t').value) document.getElementById('cm_t').value = 'Meeting — ' + ldv(r, 'Name').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  };
+  window.calFormSlots = function () {
+    var d = document.getElementById('cm_d').value, box = document.getElementById('cm_sl'); if (!d) return; box.innerHTML = '<span class="note">Checking calendars…</span>';
+    var len = Math.max(15, (+document.getElementById('cm_e').value.slice(0, 2) * 60 + +document.getElementById('cm_e').value.slice(3)) - (+document.getElementById('cm_s').value.slice(0, 2) * 60 + +document.getElementById('cm_s').value.slice(3))) || 30;
+    api('calFree', { date: d, len: len }).then(function (o) {
+      box.innerHTML = o.slots.length ? '<div class="note">Free slots (tap one):</div><div class="cslots">' + o.slots.map(function (s) { return '<button type="button" onclick="calPickSlot(\'' + s.s + '\',\'' + s.e + '\')">' + t12(s.s) + '</button>'; }).join('') + '</div>' : '<div class="note">No free slot of that length on this day.</div>';
+    }).catch(function (e) { box.innerHTML = '<span class="note neg">' + esc(msg(e)) + '</span>'; });
+  };
+  window.calPickSlot = function (s, e) { document.getElementById('cm_s').value = s; document.getElementById('cm_e').value = e; };
+  window.calSave = function () {
+    var g = function (id) { return (document.getElementById(id).value || '').trim(); }, b = document.getElementById('cm_sv'), lead = +g('cm_l') || 0, wantFu = document.getElementById('cm_f').checked;
+    var p = { title: g('cm_t'), date: g('cm_d'), start: g('cm_s'), end: g('cm_e'), guestName: g('cm_gn'), guestEmail: g('cm_ge'), notes: g('cm_n'), loc: '', leadRow: lead, google: document.getElementById('cm_g').checked };
+    if (!p.title) { ldToast('Please type a title', 1); return; } b.disabled = true; b.textContent = 'Saving…';
+    var res;
+    api('calAdd', p).then(function (r) { res = r;
+      if (lead && wantFu) return leadApi('leadSave', { r: lead, v: { 'Next follow-up': p.date } }).then(function () { return leadApi('leadUp', { r: lead, add: 'Meeting set: ' + p.title + ' on ' + dlab(p.date) + ' ' + t12(p.start) + (r.meet ? ' · ' + r.meet : ''), dt: today() }); });
+    }).then(function () {
+      calClose(); KEY = ''; DAYSEL = p.date; load(true);
+      ldToast(res.google ? (res.mailed ? 'Meeting saved — Google invite with Meet link sent ✓' : 'Meeting saved in Google Calendar ✓') : 'Meeting saved in the tracker ✓');
+    }).catch(function (e) { b.disabled = false; b.textContent = 'Save meeting'; ldToast(msg(e), 1); });
+  };
+  window.calDel = function (key) {
+    var x = get(key); if (!x || !confirm('Delete “' + x.title + '”?' + (x.src === 'g' ? ' Guests will be notified of the cancellation.' : ''))) return;
+    api('calDel', { src: x.src, id: x.id }).then(function () { calClose(); KEY = ''; load(true); ldToast('Deleted ✓'); }).catch(function (e) { ldToast(msg(e), 1); });
+  };
+  window.calFree = function () {
+    var d = document.getElementById('cfd').value, len = +document.getElementById('cfl').value, box = document.getElementById('cfs'); if (!d) return; box.innerHTML = '<div class="note" style="margin-top:8px">Checking calendars…</div>';
+    api('calFree', { date: d, len: len }).then(function (o) {
+      var er = Object.keys(o.err || {}).map(function (k) { return '<div class="cwarn">' + esc(o.err[k]) + '</div>'; }).join('');
+      box.innerHTML = er + (o.slots.length ? '<div class="note" style="margin-top:8px">' + o.slots.length + ' free slot' + (o.slots.length > 1 ? 's' : '') + ' on ' + esc(dlab(d)) + ' — tap one to book:</div><div class="cslots">' + o.slots.map(function (s) { return '<button onclick="calForm(\'' + d + '\',\'' + s.s + '\',\'' + s.e + '\')">' + t12(s.s) + '</button>'; }).join('') + '</div>' : '<div class="note" style="margin-top:8px">No free slot of that length on this day.</div>');
+    }).catch(function (e) { box.innerHTML = '<div class="note neg" style="margin-top:8px">' + esc(msg(e)) + '</div>'; });
+  };
+
+  // ── WhatsApp agenda (opens WhatsApp with the text pre-filled; pick “Message yourself” or any chat)
+  window.calWa = function () {
+    var td = today(), l = onDay(items(), td), f = fus(), ev = l.filter(function (x) { return x.src !== 'f'; }), due = f.filter(function (x) { return x.date === td; }), ov = f.filter(function (x) { return x.over; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var t = ['*Agenda — ' + dlab(td) + '*', '', '*Meetings (' + ev.length + ')*'];
+    if (ev.length) ev.forEach(function (x) { t.push('• ' + (x.allDay ? 'All day' : t12(x.st)) + ' — ' + x.title + (x.e && x.e.meet ? ' ' + x.e.meet : '')); }); else t.push('• none');
+    t.push('', '*Follow-ups due today (' + due.length + ')*'); if (due.length) due.forEach(function (x) { t.push('• ' + x.title + (x.stage ? ' (' + x.stage + ')' : '')); }); else t.push('• none');
+    t.push('', '*Overdue (' + ov.length + ')*'); if (ov.length) ov.slice(0, 15).forEach(function (x) { t.push('• ' + x.title + ' — due ' + dlab(x.date)); }); else t.push('• none'); if (ov.length > 15) t.push('• …and ' + (ov.length - 15) + ' more');
+    window.open('https://wa.me/?text=' + encodeURIComponent(t.join('\n')), '_blank', 'noopener');
+  };
+
+  // ── navigation
+  window.calView = function (v) { V = v; KEY = ''; load(); paint(); };
+  window.calNav = function (n) { var a = ANCH || today(); if (V === 'week') ANCH = add(a, 7 * n); else { var d = pdt(a.slice(0, 8) + '01'); d.setUTCMonth(d.getUTCMonth() + n); ANCH = ymd(d); } load(); paint(); };
+  window.calToday = function () { ANCH = ''; DAYSEL = ''; load(); paint(); };
+  window.calLay = function (k) { LAY[k] = LAY[k] ? 0 : 1; paint(); };
+  window.calRefresh = function () { KEY = ''; CD = null; paint(); load(true); };
+
+  var _render = render;
+  render = function () {
+    if (TAB !== 'cal') return _render.apply(this, arguments);
+    charts.forEach(function (c) { c.destroy(); }); charts = [];
+    var v = document.getElementById('view'); v.innerHTML = html(); load();
+  };
+  if (D) { try { buildShell(); } catch (e) {} }
+})();
