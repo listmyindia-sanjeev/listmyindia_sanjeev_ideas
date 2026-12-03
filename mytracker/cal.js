@@ -393,6 +393,51 @@
   };
   // ── LMI-GUESTS end
 
+  // ── LMI-CONTACTS start (pick a guest from Google Contacts; optional save back)
+  var ccss = document.createElement('style');
+  ccss.textContent = '.gx{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px}.gx .gsv{display:flex;gap:6px;align-items:center;color:var(--mute)}.gx .gsv input{width:auto}.gfind{flex:1 1 100%;display:none}.gfind input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px;font:14px Poppins,system-ui,sans-serif}.gres button{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;margin-top:4px;cursor:pointer;font:600 13px Poppins,system-ui,sans-serif}.gres small{display:block;font-weight:400;color:var(--mute);overflow-wrap:anywhere}';
+  document.head.appendChild(ccss);
+  var _gRow = gRow, CHITS = [], CTMR = 0, CSEQ = 0;
+  gRow = function (g) {
+    return _gRow(g).replace(/<\/div>$/, '<div class="gx"><button type="button" class="cbtn" onclick="calCPick(this)">👤 From contacts</button><label class="gsv" style="flex-direction:row"><input type="checkbox" class="gs"> Save to Google Contacts</label>' +
+      '<div class="gfind"><input type="search" placeholder="Type a name, mobile or e-mail" oninput="calCFind(this)"><div class="gres"></div></div></div></div>');
+  };
+  window.calCPick = function (b) { var f = b.parentNode.querySelector('.gfind'), on = f.style.display !== 'block'; f.style.display = on ? 'block' : 'none'; if (on) { var i = f.querySelector('input'); i.value = b.closest('.gst').querySelector('.gn').value; i.focus(); calCFind(i); } };
+  window.calCFind = function (i) {
+    var box = i.parentNode.querySelector('.gres'), q = i.value.trim(), seq = ++CSEQ; clearTimeout(CTMR);
+    if (q.length < 2) { box.innerHTML = '<div class="note">Type at least 2 letters.</div>'; return; }
+    CTMR = setTimeout(function () {
+      box.innerHTML = '<div class="note">Searching contacts…</div>';
+      api('csFind', { q: q }).then(function (o) {
+        if (seq !== CSEQ) return; CHITS = [];
+        o.list.forEach(function (c) { var n = Math.min(3, Math.max(c.p.length, c.e.length)); for (var k = 0; k < n; k++) CHITS.push({ name: c.n, mobile: c.p[k] || c.p[0] || '', email: c.e[k] || c.e[0] || '', rid: c.r }); });
+        box.innerHTML = CHITS.length ? CHITS.map(function (h, k) { return '<button type="button" onclick="calCUse(this,' + k + ')">' + esc(h.name || h.email) + '<small>' + esc([h.mobile ? '+' + h.mobile : 'no mobile', h.email || 'no e-mail'].join(' · ')) + '</small></button>'; }).join('') + (o.more ? '<div class="note">' + o.more + ' more — type more letters.</div>' : '') : '<div class="note">No saved contact found. Type the details above.</div>';
+      }).catch(function (e) { if (seq === CSEQ) box.innerHTML = '<div class="note neg">' + esc(msg(e)) + '</div>'; });
+    }, 450);
+  };
+  window.calCUse = function (b, k) {
+    var h = CHITS[k], r = b.closest('.gst'); if (!h) return;
+    r.querySelector('.gn').value = h.name || h.email.split('@')[0];
+    r.querySelector('.gp').value = h.mobile ? (h.mobile.length === 12 && h.mobile.slice(0, 2) === '91' ? h.mobile.slice(2) : '+' + h.mobile) : '';
+    r.querySelector('.ge').value = h.email;
+    var m = r.querySelector('.gm'); m.value = h.mobile && h.email ? 'b' : h.mobile ? 'm' : 'e'; calGMode(m);
+    r.setAttribute('data-rid', h.rid || ''); r.querySelector('.gfind').style.display = 'none';
+  };
+  var _api = api;
+  api = function (name, d) {
+    var save = name !== 'calSave3' ? [] : [].filter.call(document.querySelectorAll('#cm_gl .gst'), function (r) { var c = r.querySelector('.gs'); return c && c.checked; }).map(function (r) {
+      var m = r.querySelector('.gm').value;
+      return { name: r.querySelector('.gn').value.trim(), mobile: m === 'm' || m === 'b' ? r.querySelector('.gp').value.trim() : '', email: m === 'e' || m === 'b' ? r.querySelector('.ge').value.trim() : '', rid: r.getAttribute('data-rid') || '' };
+    });
+    var pr = _api(name, d);
+    if (save.length) pr.then(function () {
+      return _api('csSave', { list: save }).then(function (o) { setTimeout(function () { ldToast('Contacts: ' + o.added + ' added, ' + o.updated + ' updated' + (o.same ? ', ' + o.same + ' already saved' : '')); }, 2500); },
+        function (e) { setTimeout(function () { ldToast('Meeting saved, but contacts were not: ' + msg(e), 1); }, 2500); });
+    }, function () {});
+    return pr;
+  };
+  // ── LMI-CONTACTS end
+
   // ── WhatsApp agenda (opens WhatsApp with the text pre-filled; pick “Message yourself” or any chat)
   window.calWa = function () {
     var td = today(), l = onDay(items(), td), f = fus(), ev = l.filter(function (x) { return x.src !== 'f'; }), due = f.filter(function (x) { return x.date === td; }), ov = f.filter(function (x) { return x.over; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
