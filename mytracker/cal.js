@@ -193,6 +193,7 @@
       if (e.meet) b += '<a class="cbtn pr" target="_blank" rel="noopener" href="' + esc(e.meet) + '">Join Meet</a>';
       if (e.url) b += '<a class="cbtn" target="_blank" rel="noopener" href="' + esc(e.url) + '">Open in Google ↗</a>';
       if ((x.src === 'g' || x.src === 't') && !x.allDay) b += '<button class="cbtn" onclick="calEdit(\'' + key + '\')">✎ Edit / Reschedule</button>';
+      if ((x.src === 'g' || x.src === 't') && !x.allDay) b += '<button class="cbtn wa" onclick="calGuestsWa(\'' + key + '\')">💬 WhatsApp guests</button>';
       if (x.src === 'g' || x.src === 't') b += '<button class="cbtn" style="color:var(--bad)" onclick="calDel(\'' + key + '\')">🗑 Delete</button>';
       if (x.src === 'z') b += '<a class="cbtn" target="_blank" rel="noopener" href="https://bookings.zoho.in/">Open Zoho Bookings ↗</a>';
     }
@@ -306,6 +307,91 @@
       .catch(function (e) { b.disabled = false; b.textContent = 'Save changes'; ldToast(msg(e), 1); });
     var g0 = g('ce_d');
   };
+
+  // ── LMI-GUESTS start (guest rows, meeting type, agenda, WhatsApp)
+  var gcss = document.createElement('style');
+  gcss.textContent = '.gst{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}.gst>input,.gst>select{flex:1 1 150px;min-width:0;width:auto!important}.gst>button{flex:0 0 auto}.gwrap{grid-column:1/-1}';
+  document.head.appendChild(gcss);
+  function attr(s) { return esc(String(s || '')).replace(/"/g, '&quot;'); }
+  function gRow(g) {
+    g = g || {}; var mode = g.mobile && g.email ? 'b' : g.mobile ? 'm' : g.email ? 'e' : '';
+    var mob = g.mobile ? (g.mobile.length === 12 && g.mobile.slice(0, 2) === '91' ? g.mobile.slice(2) : '+' + g.mobile) : '';
+    return '<div class="gst"><input class="gn" placeholder="Guest name" value="' + attr(g.name) + '"><select class="gm" onchange="calGMode(this)">' +
+      [['', 'Choose contact…'], ['m', 'Mobile only'], ['e', 'E-mail only'], ['b', 'Mobile + e-mail']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === mode ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<input class="gp" type="tel" placeholder="Mobile number" value="' + attr(mob) + '"' + (mode === 'm' || mode === 'b' ? '' : ' style="display:none"') + '>' +
+      '<input class="ge" type="email" autocapitalize="off" placeholder="E-mail" value="' + attr(g.email) + '"' + (mode === 'e' || mode === 'b' ? '' : ' style="display:none"') + '>' +
+      '<button type="button" class="cbtn" onclick="this.parentNode.remove()" aria-label="Remove guest">✕</button></div>';
+  }
+  window.calGMode = function (s) { var r = s.parentNode, m = s.value; r.querySelector('.gp').style.display = m === 'm' || m === 'b' ? '' : 'none'; r.querySelector('.ge').style.display = m === 'e' || m === 'b' ? '' : 'none'; };
+  window.calGAdd = function () { document.getElementById('cm_gl').insertAdjacentHTML('beforeend', gRow()); };
+  window.calType = function () { var t = document.getElementById('cm_ty').value; document.getElementById('cm_pw').style.display = t === 'person' ? '' : 'none'; };
+  var ED = null;
+  function meetingForm(o) {
+    var gOk = !!(CD && CD.conn && CD.conn.g), leads = (D.leads ? D.leads.rows : []).slice().sort(function (a, b) { return ldv(a, 'Name').localeCompare(ldv(b, 'Name')); });
+    var inp = function (l, id, type, v, cl) { return '<label' + (cl ? ' class="' + cl + '"' : '') + '><span>' + l + '</span><input type="' + type + '" id="' + id + '" value="' + attr(v) + '"></label>'; };
+    drawer(ED ? 'Edit / reschedule' : 'Add meeting', '<div class="cfrm">' + inp('Title', 'cm_t', 'text', o.title, 'full') +
+      inp('Date', 'cm_d', 'date', o.date) + '<label><span>&nbsp;</span><button class="cbtn" type="button" onclick="calFormSlots()">Find free slots</button></label>' + inp('Start', 'cm_s', 'time', o.start) + inp('End', 'cm_e', 'time', o.end) +
+      '<div class="full" id="cm_sl" style="grid-column:1/-1"></div>' +
+      '<label class="full"><span>Meeting type</span><select id="cm_ty" onchange="calType()">' + [['meet', 'Google Meet'], ['person', 'In person'], ['phone', 'Phone call']].map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === o.type ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="full" id="cm_pw"' + (o.type === 'person' ? '' : ' style="display:none"') + '><span>Venue / address</span><input id="cm_pl" value="' + attr(o.place) + '"></label>' +
+      '<div class="gwrap"><div class="note" style="margin:0 0 6px"><b>Guests</b></div><div id="cm_gl">' + (o.guests && o.guests.length ? o.guests.map(gRow).join('') : gRow()) + '</div><button type="button" class="cbtn" onclick="calGAdd()">＋ Add another guest</button></div>' +
+      '<label class="full"><span>Agenda (sent to guests)</span><textarea id="cm_n" rows="4" placeholder="1. Introduction&#10;2. Franchise plan">' + esc(o.agenda || '') + '</textarea></label>' +
+      (ED ? '' : '<label class="full"><span>Link to lead (optional)</span><select id="cm_l" onchange="calLeadPick()"><option value="">— none —</option>' + leads.map(function (r) { return '<option value="' + r[0] + '">' + esc(ldv(r, 'Name')) + (ldv(r, 'Stage') ? ' · ' + esc(ldv(r, 'Stage')) : '') + '</option>'; }).join('') + '</select></label>' +
+        '<label class="chk full"><input type="checkbox" id="cm_g"' + (gOk ? ' checked' : ' disabled') + '><span>Create in Google Calendar and e-mail guests who have an e-mail' + (gOk ? '' : ' (Google not loaded — saved tracker-only)') + '</span></label>' +
+        '<label class="chk full"><input type="checkbox" id="cm_f" checked><span>If a lead is selected: set its follow-up to this date and add a dated update</span></label>') +
+      '</div><div class="lact"><button class="cbtn" onclick="calClose()">Cancel</button><button class="cbtn pr" id="cm_sv" onclick="calSave()">' + (ED ? 'Save changes' : 'Save meeting') + '</button></div>');
+  }
+  window.calForm = function (d, st, en) {
+    ED = null; d = d || DAYSEL || today(); st = st || (d === today() ? nextSlot() : '11:00');
+    meetingForm({ date: d, start: st, end: en || addMin(st, 30), type: 'meet' });
+  };
+  window.calLeadPick = function () {
+    var v = document.getElementById('cm_l').value; if (!v) return; var r = D.leads.rows.filter(function (x) { return String(x[0]) === v; })[0]; if (!r) return;
+    var name = ldv(r, 'Name').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    if (!document.getElementById('cm_t').value) document.getElementById('cm_t').value = 'Meeting — ' + name;
+    var row = document.querySelector('#cm_gl .gst'); if (!row) { calGAdd(); row = document.querySelector('#cm_gl .gst'); }
+    if (row.querySelector('.gn').value) return;
+    row.querySelector('.gn').value = name; var m = leadWa(+v || v).replace(/\D/g, '');
+    if (m) { row.querySelector('.gm').value = 'm'; row.querySelector('.gp').value = m.length === 12 && m.slice(0, 2) === '91' ? m.slice(2) : m; calGMode(row.querySelector('.gm')); }
+  };
+  function waPanel(title, list, note) {
+    drawer(title, (note ? '<div class="sub">' + esc(note) + '</div>' : '') + (list.length ? list.map(function (w) {
+      return '<div class="cdd cg"><div class="h">' + esc(w.name) + '</div><div class="s">+' + esc(w.mobile) + '</div><div class="b"><a class="cbtn wa" target="_blank" rel="noopener" href="' + attr(w.invite) + '">WhatsApp invite</a><a class="cbtn" target="_blank" rel="noopener" href="' + attr(w.remind) + '">WhatsApp reminder</a></div></div>';
+    }).join('') : '<div class="note">No guest has a mobile number. Use ✎ Edit to add one.</div>') + '<div class="lact"><button class="cbtn" onclick="calClose()">Close</button></div>');
+  }
+  window.calSave = function () {
+    var g = function (id) { var el = document.getElementById(id); return el ? (el.value || '').trim() : ''; }, b = document.getElementById('cm_sv');
+    var guests = [].map.call(document.querySelectorAll('#cm_gl .gst'), function (r) {
+      var m = r.querySelector('.gm').value;
+      return { name: r.querySelector('.gn').value.trim(), mobile: m === 'm' || m === 'b' ? r.querySelector('.gp').value.trim() : '', email: m === 'e' || m === 'b' ? r.querySelector('.ge').value.trim() : '' };
+    });
+    var lead = +g('cm_l') || 0, fu = document.getElementById('cm_f'), wantFu = !!(fu && fu.checked), ed = ED;
+    var p = { id: ed ? ed.id : '', src: ed ? ed.src : '', title: g('cm_t'), date: g('cm_d'), start: g('cm_s'), end: g('cm_e'), type: g('cm_ty'), place: g('cm_pl'), agenda: g('cm_n'), guests: guests, leadRow: lead, google: !!(document.getElementById('cm_g') || {}).checked };
+    if (!p.title) { ldToast('Please type a title', 1); return; } b.disabled = true; b.textContent = 'Saving…';
+    api('calSave3', p).then(function (r) {
+      var after = function () {
+        KEY = ''; DAYSEL = p.date; load(true);
+        if (r.wa.length) waPanel('Saved — invite on WhatsApp', r.wa, r.mailed ? 'E-mail invites were sent. Tap to send WhatsApp too.' : 'Tap a button, then press send in WhatsApp.');
+        else calClose();
+        ldToast(r.google ? (r.mailed ? 'Meeting saved — e-mail invite sent ✓' : 'Meeting saved in Google Calendar ✓') : 'Meeting saved in the tracker ✓');
+      };
+      if (lead && wantFu) return leadApi('leadSave', { r: lead, v: { 'Next follow-up': p.date } }).then(function () { return leadApi('leadUp', { r: lead, add: 'Meeting set: ' + p.title + ' on ' + dlab(p.date) + ' ' + t12(p.start) + (r.meet ? ' · ' + r.meet : ''), dt: today() }); })
+        .then(after, function (e) { after(); ldToast('Meeting saved, but the lead was not updated: ' + msg(e), 1); });
+      after();
+    }).catch(function (e) { b.disabled = false; b.textContent = ed ? 'Save changes' : 'Save meeting'; ldToast(msg(e), 1); });
+  };
+  window.calEdit = function (key) {
+    var x = get(key); if (!x) return; drawer('Edit meeting', '<div class="note">Loading…</div>');
+    api('calGet3', { src: x.src, id: x.id }).then(function (o) {
+      if (!o.mine) { calClose(); ldToast('Someone else organised this meeting — only they can change it', 1); return; }
+      ED = { id: x.id, src: x.src }; meetingForm(o);
+    }).catch(function (e) { calClose(); ldToast(msg(e), 1); });
+  };
+  window.calGuestsWa = function (key) {
+    var x = get(key); if (!x) return; drawer('WhatsApp guests', '<div class="note">Loading…</div>');
+    api('calGet3', { src: x.src, id: x.id }).then(function (o) { waPanel('WhatsApp — ' + o.title, o.wa); }).catch(function (e) { calClose(); ldToast(msg(e), 1); });
+  };
+  // ── LMI-GUESTS end
 
   // ── WhatsApp agenda (opens WhatsApp with the text pre-filled; pick “Message yourself” or any chat)
   window.calWa = function () {
