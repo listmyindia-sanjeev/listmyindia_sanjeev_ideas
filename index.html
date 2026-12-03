@@ -5919,10 +5919,13 @@ function renderPriceLadderReference(){
     const q=quartersFromNow(m);
     if(prodKey==='homepage')  return Math.round(Math.min(99999, s.sponsorHomepage+10000*q));
     if(prodKey==='searchCat') return Math.round(Math.min(74999, s.sponsorSearchCat+7500*q));
-    if(prodKey==='catFeat'){
-      const perSlot=Math.round(Math.min(9999, CUR_SPONSOR_CATFEAT+1000*q));
-      return perSlot*s.catFeatSlots;
-    }
+    // Per-slot rate only — NOT multiplied by s.catFeatSlots. This table's
+    // Category Featured column is a rate-card reference (₹999/slot →
+    // ₹1,999/slot → ...), matching Annexure B's own per-slot figures
+    // exactly; the slot-multiplied total is shown elsewhere (the
+    // Sponsorship — All 3 Products table and the tier totals above), not
+    // here.
+    if(prodKey==='catFeat') return Math.round(Math.min(9999, CUR_SPONSOR_CATFEAT+1000*q));
     return 0;
   }
 
@@ -5940,17 +5943,17 @@ function renderPriceLadderReference(){
       <td>${fc(setupCharge(m))}</td>
       <td>${fc(sponsorPriceFor('homepage',m))}</td>
       <td>${fc(sponsorPriceFor('searchCat',m))}</td>
-      <td>${fc(sponsorPriceFor('catFeat',m))}</td>
+      <td>${fc(sponsorPriceFor('catFeat',m))}/slot</td>
     </tr>`;
   }
 
   el.innerHTML=`
     <div style="font-size:13px;font-weight:700;color:var(--navy);margin:16px 0 4px">📋 Price Ladder Reference</div>
-    <div class="info-note" style="margin-bottom:10px">Month-wise pricing starting from ${monthLabelShort(currentBizMonth)} (current month) through ${monthLabelShort(currentBizMonth+35)} — 36 months out. Listing/setup price holds flat for the rest of the fiscal quarter (Apr–Jun / Jul–Sep / Oct–Dec / Jan–Mar) containing sign-up, then steps up (🔺) on the 1st of the next quarter. Sponsorship prices start at their current-quarter rate and step up the same way, with Category Featured shown at ${_inc.catFeatSlots} slot${_inc.catFeatSlots==1?'':'s'} (adjustable above). Recalculated live from the sliders above.</div>
+    <div class="info-note" style="margin-bottom:10px">Month-wise pricing starting from ${monthLabelShort(currentBizMonth)} (current month) through ${monthLabelShort(currentBizMonth+35)} — 36 months out. Listing/setup price holds flat for the rest of the fiscal quarter (Apr–Jun / Jul–Sep / Oct–Dec / Jan–Mar) containing sign-up, then steps up (🔺) on the 1st of the next quarter. Sponsorship prices start at their current-quarter rate and step up the same way; Category Featured is shown per slot (matching Annexure B) — the slot-multiplied total appears in the Sponsorship table and tier totals above. Recalculated live from the sliders above.</div>
     <div class="card" style="padding:12px">
       <div class="month-breakdown-scroll">
         <table class="month-breakdown-table">
-          <thead><tr><th style="text-align:left">Month</th><th>LMI Free</th><th>LMI Star</th><th>Setup<br>Charge</th><th>Homepage<br>Banner</th><th>Search &amp;<br>Category</th><th>Category<br>Featured</th></tr></thead>
+          <thead><tr><th style="text-align:left">Month</th><th>LMI Free</th><th>LMI Star</th><th>Setup<br>Charge</th><th>Homepage<br>Banner</th><th>Search &amp;<br>Category</th><th>Category<br>Featured (per slot)</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
