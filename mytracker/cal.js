@@ -277,10 +277,35 @@
       ldToast(res.google ? (res.mailed ? 'Meeting saved — Google invite with Meet link sent ✓' : 'Meeting saved in Google Calendar ✓') : 'Meeting saved in the tracker ✓');
     }).catch(function (e) { b.disabled = false; b.textContent = 'Save meeting'; ldToast(msg(e), 1); });
   };
+  // ── LMI-DELETE start
   window.calDel = function (key) {
-    var x = get(key); if (!x || !confirm('Delete “' + x.title + '”?' + (x.src === 'g' ? ' Guests will be notified of the cancellation.' : ''))) return;
-    api('calDel', { src: x.src, id: x.id }).then(function () { calClose(); KEY = ''; load(true); ldToast('Deleted ✓'); }).catch(function (e) { ldToast(msg(e), 1); });
+    var x = get(key); if (!x) return;
+    if (x.src !== 'g') {
+      if (!confirm('Delete “' + x.title + '”?')) return;
+      api('calDel', { src: x.src, id: x.id }).then(function () { calClose(); KEY = ''; load(true); ldToast('Deleted ✓'); }).catch(function (e) { ldToast(msg(e), 1); });
+      return;
+    }
+    DREG.del = x; drawer('Delete meeting', '<div class="note">Checking…</div>');
+    api('calDelInfo', { id: x.id }).then(function (o) {
+      var opt = function (v, label, on) { return '<label class="chk full"><input type="radio" name="cx_s" value="' + v + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>'; };
+      drawer('Delete meeting', '<h3>' + esc(x.title) + '</h3><div class="sub">' + esc(dlab(x.date)) + (x.allDay ? ' · All day' : ' · ' + t12(x.st)) + (o.recurring ? ' · repeating event' : '') + '</div><div class="cfrm">' +
+        (o.recurring ? opt('one', 'This event only', true) + (o.mine ? opt('following', 'This and all following events') : '') + opt('all', 'All events in the series (past ones too)') : '') +
+        (o.guests && o.mine ? '<label class="chk full"><input type="checkbox" id="cx_n" checked><span>E-mail the ' + o.guests + ' guest' + (o.guests > 1 ? 's' : '') + ' about the cancellation</span></label>' : '') +
+        (o.mine ? '' : '<div class="note" style="grid-column:1/-1">Someone else organised this event. Deleting removes it from your calendar only.</div>') +
+        '</div><div class="lact"><button class="cbtn" onclick="calClose()">Cancel</button><button class="cbtn pr" style="background:var(--bad);border-color:var(--bad)" id="cx_go" onclick="calDelGo()">🗑 Delete</button></div>');
+    }).catch(function (e) { calClose(); ldToast(msg(e), 1); });
   };
+  window.calDelGo = function () {
+    var x = DREG.del, r = document.querySelector('input[name="cx_s"]:checked'), n = document.getElementById('cx_n'), b = document.getElementById('cx_go'), scope = r ? r.value : 'one';
+    if (scope === 'all' && !confirm('Delete EVERY event in this series, including past ones?')) return;
+    b.disabled = true; b.textContent = 'Deleting…';
+    api('calDel2', { id: x.id, scope: scope, notify: !!(n && n.checked) }).then(function (o) {
+      calClose(); KEY = ''; load(true);
+      ldToast(o.scope === 'all' && r ? 'Whole series deleted ✓' : o.scope === 'following' ? 'This and following events deleted ✓' : 'Deleted ✓');
+    }).catch(function (e) { b.disabled = false; b.textContent = '🗑 Delete'; ldToast(msg(e), 1); });
+  };
+  // ── LMI-DELETE end
+
   window.calFree = function () {
     var d = document.getElementById('cfd').value, len = +document.getElementById('cfl').value, box = document.getElementById('cfs'); if (!d) return; box.innerHTML = '<div class="note" style="margin-top:8px">Checking calendars…</div>';
     api('calFree', { date: d, len: len }).then(function (o) {
