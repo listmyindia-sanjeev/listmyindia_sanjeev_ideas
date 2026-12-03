@@ -188,7 +188,7 @@
       '<div style="margin-top:10px"><button class="cbtn pr" onclick="calFree()">Find free slots</button></div><div id="cfs"></div></div>';
   }
   function html() {
-    REG = {}; var all = items(), h = head() + warns() + layers(all) + (CD ? overdue() : '');
+    REG = {}; var all = items(), h = head() + sgBanner() + warns() + layers(all) + (CD ? overdue() : '');
     if (!CD) return h + '<div id="load" style="display:block;padding:40px;text-align:center;color:var(--mute)">Loading calendar…</div>';
     var body = V === 'agenda' ? vAgenda(all) : V === 'week' ? vWeek(all) : vMonth(all);
     return h + body + freeCard() + '<div class="note" style="margin-top:10px">Blue = Google Calendar · teal = Zoho Bookings · amber/red = lead follow-ups (from the Leads tab; red = overdue) · grey = tracker-only. Tap anything to open it.</div>';
@@ -489,6 +489,136 @@
     return pr;
   };
   // ── LMI-CONTACTS end
+
+  // ── LMI-SUGGEST start
+  var sgcss = document.createElement('style');
+  sgcss.textContent =
+    '[data-sg]::after{content:attr(data-sg);display:inline-block;min-width:17px;height:17px;line-height:17px;padding:0 4px;box-sizing:border-box;margin-left:5px;border-radius:9px;background:#B91C1C;color:#fff;font:700 10.5px Poppins,system-ui,sans-serif;text-align:center;vertical-align:middle}' +
+    '#bnav [data-sg]{position:relative}#bnav [data-sg]::after{position:absolute;top:3px;left:50%;margin-left:6px}' +
+    '.sgb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #E2E8F0;border-left:3px solid #0B1F4B;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:13px}.sgb span{flex:1;min-width:160px}.sgb.q{border-left-color:#CBD5E1;color:#64748B;font-size:12px;padding:6px 10px}.sgb.q button{border:0;background:none;color:#0B1F4B;font:600 12px Poppins,system-ui,sans-serif;cursor:pointer;text-decoration:underline}' +
+    '.sgi{display:block;width:100%;text-align:left;background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;margin:0 0 8px;cursor:pointer;font-family:Poppins,system-ui,sans-serif;color:#0B1530;overflow-wrap:anywhere}.sgi b{display:block;font-size:13.5px;font-weight:600}.sgi small{display:block;color:#64748B;font-size:12px;margin-top:2px}' +
+    '.sgt{display:inline-block;border-radius:5px;padding:1px 7px;font:600 11px Poppins,system-ui,sans-serif;color:#fff;margin:0 0 4px}.sgq{background:#F1F5FB;border-radius:8px;padding:9px 11px;margin:10px 0;font-size:13px;line-height:1.5}' +
+    '.sgc{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sgc button{border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:6px 10px;font:600 12px Poppins,system-ui,sans-serif;color:#0B1530;cursor:pointer}' +
+    '.sgm{font-size:12.5px;color:#334155;margin:8px 0;line-height:1.55;overflow-wrap:anywhere}.sgm a{color:#1D4ED8;font-weight:600}.sgf{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.sgf button{flex:1 1 120px}';
+  document.head.appendChild(sgcss);
+  var SGSIG = '', SG = null, SGAT = 0, SGBUSY = false, SGERR = '', SGCUR = null;
+  var SGCAT = { payment: ['Payment problem', '#B91C1C'], deadline: ['Deadline', '#B45309'], call: ['Call / enquiry', '#0F766E'], meeting: ['Meeting', '#1D4ED8'], event: ['Event', '#6D28D9'] };
+  function sgE(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function sgN() { return SG ? SG.items.length + (SG.more || 0) : 0; }
+  function sgName(from) { var n = String(from).replace(/<[^>]*>/g, '').replace(/"/g, '').trim(); return n || String(from).replace(/[<>]/g, ''); }
+  function sgLoad(then) {
+    if (SGBUSY || typeof TOK === 'undefined' || !TOK) return; SGBUSY = true; SGAT = Date.now();
+    api('sgList', {}).then(function (o) { var sig = JSON.stringify([o.items.map(function (x) { return x.id; }), o.boxes.map(function (b) { return /PROBLEM/.test(b.note) || !!b.error; })]), changed = sig !== SGSIG; SGSIG = sig; SG = o; SGERR = ''; SGBUSY = false; sgBadge(); if (changed) paint(); if (then) then(); else sgPop(); })
+      .catch(function (e) { SGBUSY = false; SGERR = msg(e); if (then) ldToast(SGERR, 1); });
+  }
+  function sgPop() {
+    if (!sgN() || document.querySelector('.dr.on')) return;
+    try { if (sessionStorage.getItem('lmiSgPop')) return; sessionStorage.setItem('lmiSgPop', '1'); } catch (e) { if (window.__sgPopped) return; window.__sgPopped = 1; }
+    sgList();
+  }
+  function sgBadge() {
+    var n = sgN();
+    function mark(el, on) { if (!el) return; if (on && n) { if (el.getAttribute('data-sg') !== String(n)) el.setAttribute('data-sg', n); } else if (el.hasAttribute('data-sg')) el.removeAttribute('data-sg'); }
+    [].forEach.call(document.querySelectorAll('#tabs button,#msB button'), function (b) { mark(b, b.textContent.trim() === 'Calendar'); });
+    var bn = document.querySelectorAll('#bnav button'); if (bn.length) mark(bn[bn.length - 1], true);
+  }
+  function sgBanner() {
+    var q = function (t, b) { return '<div class="sgb q"><span>' + t + '</span><button onclick="sgBoxes()">' + b + '</button></div>'; };
+    if (!SG) return SGERR ? q('Mail suggestions: ' + sgE(SGERR), 'Mailboxes') : '';
+    if (!SG.boxes.length) return q('Mail suggestions are not connected yet.', 'Set up');
+    var bad = SG.boxes.filter(function (b) { return b.error || /PROBLEM/.test(b.note); }).length;
+    var warn = bad ? q('⚠ ' + bad + ' mailbox scanner needs attention.', 'See') : '';
+    if (!sgN()) return warn || q('Mail suggestions: nothing waiting for you.', 'Mailboxes');
+    return '<div class="sgb"><span><b>' + sgN() + ' e-mail' + (sgN() > 1 ? 's' : '') + '</b> may need a calendar entry. Nothing is added until you confirm.</span><button class="cbtn pr" onclick="sgList()">Review</button></div>' + warn;
+  }
+  function sgTag(c) { var t = SGCAT[c] || [c, '#64748B']; return '<span class="sgt" style="background:' + t[1] + '">' + sgE(t[0]) + '</span>'; }
+  window.sgList = function () {
+    if (!SG) return sgLoad(sgList);
+    var h = SG.items.length ? '<div class="sub">Tap one to check the details. Nothing is added until you press “Add to calendar”.</div>' + SG.items.map(function (x, i) {
+      return '<button class="sgi" onclick="sgOpen(' + i + ')">' + sgTag(x.cat) + '<b>' + sgE(x.subject) + '</b><small>' + sgE(sgName(x.from)) + ' · ' + sgE(x.dates.length ? 'date: ' + dlab(x.dates[0]) + (x.time ? ' ' + t12(x.time) : '') : 'no date found') + '</small></button>';
+    }).join('') + (SG.more ? '<div class="note">…and ' + SG.more + ' more after these.</div>' : '') : '<div class="note">Nothing waiting for you.</div>';
+    drawer('From your e-mail', h + '<div class="sgf"><button class="cbtn" onclick="sgBoxes()">Mailboxes</button><button class="cbtn" onclick="sgCheck()">Check again</button><button class="cbtn" onclick="calClose()">Close</button></div>');
+  };
+  window.sgCheck = function () { ldToast('Checking…'); sgLoad(sgList); };
+  function sgQuestion(x) {
+    var q = { payment: 'This looks like a <b>failed or overdue payment</b>. When should I remind you to sort it out?', deadline: 'This looks like a <b>deadline</b>. Do you want it in your calendar — on the day itself, or earlier?',
+      call: 'Someone seems to be asking for a <b>call or reply</b>. When will you do it?', meeting: 'This looks like a <b>meeting</b>. Is it confirmed? Check the date and time.', event: 'This looks like an <b>event or webinar</b>. Will you attend? Check which day.' }[x.cat] || 'Should this go in your calendar?';
+    if (!x.dates.length) q += '<br>I couldn’t find a coming date in the e-mail — which date?';
+    else if (x.dates.length > 1) q += '<br>I found ' + x.dates.length + ' dates — which one is right?';
+    if (!x.time && (x.cat === 'meeting' || x.cat === 'call')) q += '<br>I couldn’t find a time — what time, or keep it all day?';
+    return q;
+  }
+  window.sgOpen = function (i) {
+    var x = SG && SG.items[i]; if (!x) return; SGCUR = x;
+    var td = today(), urgent = x.cat === 'payment' || x.cat === 'call', date = x.dates[0] || (urgent ? td : ''), allDay = !x.time && x.cat !== 'meeting' && x.cat !== 'call';
+    var title = x.cat === 'payment' ? 'Fix payment: ' + x.subject : x.cat === 'call' ? 'Call / reply: ' + sgName(x.from) : x.cat === 'deadline' ? 'Deadline: ' + x.subject : x.subject;
+    var chips = [], used = {};
+    function chip(d, l) { if (d >= td && !used[d]) { used[d] = 1; chips.push('<button onclick="sgDate(\'' + d + '\')">' + sgE(l) + '</button>'); } }
+    x.dates.forEach(function (d) { if (/^\d{4}-\d\d-\d\d$/.test(d)) chip(d, dlab(d)); });
+    if (x.cat === 'deadline' && x.dates[0]) chip(add(x.dates[0], -1), 'Day before');
+    chip(td, 'Today'); chip(add(td, 1), 'Tomorrow');
+    var time = x.time || (x.cat === 'call' ? nextSlot() : '');
+    drawer(SGCAT[x.cat] ? SGCAT[x.cat][0] : 'Suggestion',
+      sgTag(x.cat) + '<div class="sgm"><b>' + sgE(x.subject) + '</b><br>From ' + sgE(x.from) + '<br>To ' + sgE(x.mailbox) + ' · ' + sgE(x.received) + '<br><span style="color:#64748B">' + sgE(x.snippet) + '</span>' + (x.link ? '<br><a href="' + sgE(x.link) + '" target="_blank" rel="noopener">Open e-mail ↗</a>' : '') + '</div>' +
+      '<div class="sgq">' + sgQuestion(x) + '<div class="sgc">' + chips.join('') + '</div></div>' +
+      '<div class="cfrm"><label class="full"><span>Title</span><input id="sg_t" maxlength="150" value="' + sgE(title.slice(0, 150)) + '"></label>' +
+      '<label><span>Date</span><input type="date" id="sg_d" min="' + td + '" value="' + date + '" onchange="sgBusy()"></label>' +
+      '<label><span>Time (IST)</span><input type="time" id="sg_s" value="' + sgE(time) + '" onchange="document.getElementById(\'sg_a\').checked=false;sgBusy()"></label>' +
+      '<label><span>Length</span><select id="sg_l"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">1 hour</option><option value="120">2 hours</option></select></label>' +
+      '<label class="chk"><input type="checkbox" id="sg_a"' + (allDay ? ' checked' : '') + ' onchange="sgBusy()"> All day</label>' +
+      '<label class="chk full"><input type="checkbox" id="sg_m"> Add a Google Meet link (not for all-day)</label>' +
+      '<label class="full"><span>Your note (optional)</span><textarea id="sg_n" rows="2" maxlength="600"></textarea></label></div>' +
+      '<div class="sgm" id="sg_busy"></div>' +
+      '<div class="sgf"><button class="cbtn pr" id="sg_go" style="flex-basis:100%" onclick="sgDo(\'add\')">Add to calendar</button><button class="cbtn" onclick="sgDo(\'later\')">Ask me tomorrow</button><button class="cbtn" onclick="sgDo(\'dismiss\')">Not needed</button><button class="cbtn" onclick="sgDo(\'mute\')">Mute this sender</button><button class="cbtn" onclick="sgList()">‹ Back</button></div>');
+    sgBusy();
+  };
+  window.sgDate = function (d) { document.getElementById('sg_d').value = d; sgBusy(); };
+  window.sgBusy = function () {
+    var f = document.getElementById('sg_d'), box = document.getElementById('sg_busy'); if (!f || !box) return; var d = f.value; if (!d) { box.innerHTML = ''; return; }
+    box.innerHTML = 'Checking ' + sgE(dlab(d)) + '…';
+    api('calData', { from: d, to: d }).then(function (o) {
+      if (!document.getElementById('sg_d') || document.getElementById('sg_d').value !== d) return;
+      var s = document.getElementById('sg_a').checked ? '' : document.getElementById('sg_s').value, e = s ? addMin(s, +document.getElementById('sg_l').value) : '', clash = false;
+      var l = o.ev.filter(function (v) { return v.start.slice(0, 10) === d; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; }).map(function (v) {
+        var a = v.start.length > 10 ? v.start.slice(11, 16) : '', z = v.end && v.end.length > 10 ? v.end.slice(11, 16) : a, hit = s && a && a < e && z > s; if (hit) clash = true;
+        return (a ? t12(a) : 'All day') + ' — ' + sgE(v.title) + (hit ? ' <b style="color:#B91C1C">(clashes)</b>' : '');
+      });
+      box.innerHTML = l.length ? '<b>Already on ' + sgE(dlab(d)) + ':</b><br>' + l.join('<br>') + (clash ? '<br><b style="color:#B91C1C">Is this time still OK?</b>' : '') : 'Nothing else on ' + sgE(dlab(d)) + '.';
+    }).catch(function () { box.innerHTML = ''; });
+  };
+  window.sgDo = function (act) {
+    var x = SGCUR; if (!x) return; var v = function (i) { return document.getElementById(i); };
+    var p = { id: x.id, act: act, email: x.email };
+    if (act === 'mute' && !confirm('Stop suggesting anything from ' + x.email + '?')) return;
+    if (act === 'add') {
+      p.title = v('sg_t').value.trim(); p.date = v('sg_d').value; p.allDay = v('sg_a').checked; p.start = v('sg_s').value; p.len = +v('sg_l').value; p.meet = v('sg_m').checked;
+      p.notes = (v('sg_n').value.trim() ? v('sg_n').value.trim() + '\n\n' : '') + 'From e-mail: ' + x.subject + '\nSender: ' + x.from + (x.link ? '\n' + x.link : '');
+      if (!p.title) return ldToast('Please type a title', 1); if (!p.date) return ldToast('Pick a date', 1); if (!p.allDay && !p.start) return ldToast('Pick a time, or tick “All day”', 1);
+    }
+    var btns = [].slice.call(document.querySelectorAll('#cld .sgf button')); btns.forEach(function (b) { b.disabled = true; });
+    api('sgAct', p).then(function () {
+      SG.items = SG.items.filter(function (y) { return act === 'mute' ? y.email !== x.email : y.id !== x.id; }); SGCUR = null; sgBadge();
+      ldToast(act === 'add' ? 'Added to your calendar ✓' : act === 'later' ? 'I’ll ask again tomorrow' : act === 'mute' ? 'Sender muted' : 'Removed ✓');
+      if (act === 'add') { KEY = ''; load(true); }
+      paint(); if (SG.items.length) sgList(); else { calClose(); sgLoad(function () {}); }
+    }).catch(function (e) { btns.forEach(function (b) { b.disabled = false; }); ldToast(msg(e), 1); });
+  };
+  window.sgBoxes = function () {
+    if (!SG) return sgLoad(sgBoxes);
+    var h = '<div class="sub">Each mailbox has a small scanner that lists possible items in a private sheet. Paste each sheet ID here once.</div>' +
+      (SG.boxes.length ? SG.boxes.map(function (b, i) { return '<div class="sgi" style="cursor:default"><b>' + sgE(b.name) + '</b><small>' + sgE(b.error || b.note || 'Connected — waiting for first scan') + '</small><div class="sgc"><button onclick="sgRemove(' + i + ')">Disconnect</button></div></div>'; }).join('') : '<div class="note">No mailbox connected yet.</div>') +
+      '<div class="cfrm" style="margin-top:10px"><label class="full"><span>Sheet ID or link</span><input id="sg_id" autocomplete="off"></label></div><div class="sgf"><button class="cbtn pr" id="sg_cn" onclick="sgAdd()">Connect</button><button class="cbtn" onclick="sgList()">‹ Back</button></div>' +
+      (SG.muted.length ? '<div class="sgm" style="margin-top:14px"><b>Muted senders</b>' + SG.muted.map(function (m, i) { return '<div class="sgc" style="align-items:center"><span>' + sgE(m) + '</span><button onclick="sgUnmute(' + i + ')">Unmute</button></div>'; }).join('') + '</div>' : '');
+    drawer('Mailboxes', h);
+  };
+  window.sgAdd = function () {
+    var v = document.getElementById('sg_id').value.trim(), b = document.getElementById('sg_cn'); if (!v) return ldToast('Paste the sheet ID first', 1); b.disabled = true;
+    api('sgConnect', { add: v }).then(function (o) { ldToast('Connected: ' + o.name + ' ✓'); sgLoad(sgBoxes); }).catch(function (e) { b.disabled = false; ldToast(msg(e), 1); });
+  };
+  window.sgRemove = function (i) { var b = SG.boxes[i]; if (!b || !confirm('Disconnect ' + b.name + '?')) return; api('sgConnect', { remove: b.id }).then(function () { sgLoad(sgBoxes); }).catch(function (e) { ldToast(msg(e), 1); }); };
+  window.sgUnmute = function (i) { api('sgAct', { act: 'unmute', email: SG.muted[i] }).then(function () { sgLoad(sgBoxes); }).catch(function (e) { ldToast(msg(e), 1); }); };
+  setInterval(function () { if (typeof D !== 'undefined' && D && !document.hidden && Date.now() - SGAT > (SG ? 600000 : 60000)) sgLoad(); sgBadge(); }, 1000);
+  // ── LMI-SUGGEST end
 
   // ── WhatsApp agenda (opens WhatsApp with the text pre-filled; pick “Message yourself” or any chat)
   window.calWa = function () {
