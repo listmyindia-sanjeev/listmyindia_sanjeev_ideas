@@ -105,18 +105,45 @@
     var sub = x.src === 'f' ? (x.stage ? esc(x.stage) : '') + (x.up ? ' · ' + esc(x.up.slice(0, 80)) : '') : (x.e && x.e.guests ? esc(x.e.guests.slice(0, 70)) : '');
     return '<div class="cit ' + cls(x) + '" onclick="calOpen(\'i' + i + '\')"><div class="t">' + (x.allDay ? (x.src === 'f' ? (x.over ? '⚠ overdue' : '⏰') : 'All day') : t12(x.st)) + '</div><div class="m"><b>' + esc(x.title) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>';
   }
+  // ── LMI-STYLE start
+  var scss = document.createElement('style');
+  scss.textContent = (function () {
+    var n = '#0B1F4B', ink = '#0B1530', ln = '#E2E8F0', mu = '#64748B', P = 'Poppins,system-ui,sans-serif';
+    var b = function (s) { return '#view ' + s + ',#cld ' + s; };
+    return b('.cbtn') + '{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;box-sizing:border-box;padding:8px 14px;border-radius:8px;border:1px solid ' + ln + ';background:#fff;color:' + ink + ';font:600 13px ' + P + ';text-decoration:none;box-shadow:0 1px 2px rgba(11,21,48,.05)}' +
+      b('.cbtn:hover') + '{border-color:' + n + '}' + b('.cbtn.pr') + ',' + b('.cbtn.on') + '{background:' + n + ';border-color:' + n + ';color:#fff}' +
+      b('.cbtn.wa') + '{background:#fff;border-color:#B7DCC8;color:#0F6B3F}' +
+      '#view .ctop{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}' +
+      '#view .cseg{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid ' + ln + ';border-radius:10px;padding:3px}' +
+      '#view .cseg button{border:0;background:transparent;border-radius:8px;padding:8px 14px;font:500 13px ' + P + ';color:#475569;cursor:pointer}#view .cseg button.on{background:' + n + ';color:#fff;font-weight:600}' +
+      '#view .cnv{grid-column:1/-1;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}#view .cnv .cttl{min-width:0;margin:0;color:' + ink + ';font-size:15px}' +
+      '#view .cadd{grid-column:1/-1;display:grid;grid-template-columns:1fr 44px;gap:8px}#view .cadd .cbtn{min-height:44px}#view .cadd .cref{font-size:18px;padding:0}' +
+      '@media(min-width:760px){#view .ctop{display:flex;flex-wrap:wrap;align-items:center}#view .cseg{min-width:260px}#view .cnv{display:flex}#view .cnv .cttl{min-width:150px}#view .ctop>.cbtn{order:1}#view .ctop>.cbtn:last-child{order:2;margin-left:auto}#view .cadd{order:3;display:flex}#view .cadd .cbtn{min-height:40px}#view .cadd .cref{width:44px}#view .cadd .pr{order:2;padding:8px 22px}}' +
+      '#view .clay{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px}@media(min-width:760px){#view .clay{grid-template-columns:repeat(4,1fr)}}' +
+      '#view .clay button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid ' + ln + ';background:#fff;border-radius:8px;padding:8px 10px;font:500 12.5px ' + P + ';color:#334155}' +
+      '#view .clay button i{flex:0 0 8px;width:8px;height:8px;margin:0;border-radius:50%;border:2px solid;box-sizing:border-box}#view .clay button b{margin-left:auto;color:' + ink + '}#view .clay button:not(.on){background:#F8FAFC;opacity:.55}' +
+      '#view .cover{background:#fff;border:1px solid ' + ln + ';border-left:3px solid #B91C1C;border-radius:8px}#view .cover h4{color:#B91C1C;font-size:13px}#view .cfu{border-top-color:' + ln + '}#view .cfu small{color:' + mu + '}#view .cfu .cbtn{min-height:34px;padding:5px 14px;font-size:12.5px;margin-top:4px}' +
+      '#view .cit,#cld .cdd{border-radius:8px;border-color:' + ln + ';border-left-width:3px}#view .cg,#cld .cg{border-left-color:#1D4ED8}#view .cz,#cld .cz{border-left-color:#0F766E}#view .cf,#cld .cf{border-left-color:#B45309}#view .cf.ov,#cld .cf.ov{border-left-color:#B91C1C}#view .ct,#cld .ct{border-left-color:' + mu + '}' +
+      '#view .cdc .e.cg{background:#1D4ED8}#view .cdc .e.cz{background:#0F766E}#view .cdc .e.cf{background:#B45309}#view .cdc .e.cf.ov{background:#B91C1C}#view .cdc .e.ct{background:' + mu + '}#view .cdc.td{box-shadow:0 0 0 2px ' + n + '}#view .cday.td{color:#1D4ED8}' +
+      b('.cslots button') + '{border:1px solid ' + ln + ';background:#fff;color:' + n + ';border-radius:8px;padding:8px 12px}' +
+      '#cld .lact .cbtn{min-height:44px;min-width:110px}#cld .gst>.gn{flex:1 1 100%}#cld .gst>.gm{flex:1 1 150px}#cld .gst>.gp,#cld .gst>.ge{flex:1 1 140px}#cld .gst>.cbtn{width:40px;padding:0}';
+  })();
+  document.head.appendChild(scss);
+  var WAI = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#128C4B" stroke-width="2.2" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.7-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>';
   function head() {
-    var a = ANCH || today(), ttl;
-    if (V === 'agenda') ttl = 'Next 5 weeks'; else if (V === 'week') ttl = dlab(wkStart(a)) + ' – ' + dlab(add(wkStart(a), 6)); else ttl = MNL[+a.slice(5, 7) - 1] + ' ' + a.slice(0, 4);
-    return '<div class="cbar">' + (V === 'agenda' ? '' : '<button class="cbtn" onclick="calNav(-1)">‹</button><span class="cttl">' + esc(ttl) + '</span><button class="cbtn" onclick="calNav(1)">›</button>') +
-      '<button class="cbtn" onclick="calToday()">Today</button><span class="sp"></span>' +
-      [['agenda', 'Agenda'], ['week', 'Week'], ['month', 'Month']].map(function (v) { return '<button class="cbtn' + (V === v[0] ? ' on' : '') + '" onclick="calView(\'' + v[0] + '\')">' + v[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="cbar"><button class="cbtn pr" onclick="calForm()">＋ Add meeting</button><button class="cbtn wa" onclick="calWa()">📲 WhatsApp today\'s agenda</button><button class="cbtn" onclick="calRefresh()">↻ Refresh</button></div>';
+    var a = ANCH || today(), ttl = V === 'week' ? dlab(wkStart(a)) + ' – ' + dlab(add(wkStart(a), 6)) : MNL[+a.slice(5, 7) - 1] + ' ' + a.slice(0, 4);
+    return '<div class="ctop"><div class="cseg">' + [['agenda', 'Agenda'], ['week', 'Week'], ['month', 'Month']].map(function (v) { return '<button class="' + (V === v[0] ? 'on' : '') + '" onclick="calView(\'' + v[0] + '\')">' + v[1] + '</button>'; }).join('') + '</div>' +
+      (V === 'agenda' ? '' : '<div class="cnv"><button class="cbtn" onclick="calNav(-1)" aria-label="Previous">‹</button><span class="cttl">' + esc(ttl) + '</span><button class="cbtn" onclick="calNav(1)" aria-label="Next">›</button></div>') +
+      '<div class="cadd"><button class="cbtn pr" onclick="calForm()">＋ Add meeting</button><button class="cbtn cref" onclick="calRefresh()" aria-label="Refresh" title="Refresh">↻</button></div>' +
+      '<button class="cbtn" onclick="calToday()">Today</button><button class="cbtn" onclick="calWa()" title="Send today\'s agenda on WhatsApp">' + WAI + 'Share agenda</button></div>';
   }
   function layers(all) {
     var cnt = { g: 0, z: 0, f: 0, t: 0 }; (CD ? CD.ev : []).forEach(function (e) { cnt[e.src]++; }); cnt.f = fus().length;
-    return '<div class="clay">' + Object.keys(SRC).map(function (k) { return '<button class="' + (LAY[k] ? 'on' : '') + '" style="' + (LAY[k] ? 'background:' + SRC[k][1] : '') + '" onclick="calLay(\'' + k + '\')"><i style="background:' + (LAY[k] ? '#fff' : SRC[k][1]) + '"></i>' + SRC[k][0] + ' ' + cnt[k] + '</button>'; }).join('') + '</div>';
+    var col = { g: '#1D4ED8', z: '#0F766E', f: '#B45309', t: '#64748B' };
+    return '<div class="clay">' + Object.keys(SRC).map(function (k) { return '<button class="' + (LAY[k] ? 'on' : '') + '" aria-pressed="' + (LAY[k] ? 'true' : 'false') + '" onclick="calLay(\'' + k + '\')"><i style="border-color:' + col[k] + ';background:' + (LAY[k] ? col[k] : '#fff') + '"></i><span>' + (k === 'f' ? 'Follow-ups' : SRC[k][0]) + '</span><b>' + cnt[k] + '</b></button>'; }).join('') + '</div>';
   }
+  // ── LMI-STYLE end
+
   function warns() {
     if (!CD) return ''; var h = '', c = CD.conn || {}, er = CD.err || {};
     if (er.app) h += '<div class="cwarn">Could not load the calendar: ' + esc(er.app) + (/unknown|api/i.test(er.app) ? ' — Calendar.gs is probably not installed yet (run install-cal.sh).' : '') + '</div>';
@@ -164,7 +191,7 @@
     REG = {}; var all = items(), h = head() + warns() + layers(all) + (CD ? overdue() : '');
     if (!CD) return h + '<div id="load" style="display:block;padding:40px;text-align:center;color:var(--mute)">Loading calendar…</div>';
     var body = V === 'agenda' ? vAgenda(all) : V === 'week' ? vWeek(all) : vMonth(all);
-    return h + body + freeCard() + '<div class="note" style="margin-top:10px">Blue = Google Calendar · green = Zoho Bookings · orange/red = lead follow-ups (from the Leads tab; red = overdue) · grey = tracker-only. Tap anything to open it.</div>';
+    return h + body + freeCard() + '<div class="note" style="margin-top:10px">Blue = Google Calendar · teal = Zoho Bookings · amber/red = lead follow-ups (from the Leads tab; red = overdue) · grey = tracker-only. Tap anything to open it.</div>';
   }
   function paint() { if (TAB !== 'cal') return; var sy = window.scrollY; var v = document.getElementById('view'); if (!v) return; v.innerHTML = html(); window.scrollTo(0, sy); var r = range(); if (KEY !== r[0] + '|' + r[1]) load(); }
 
@@ -185,7 +212,7 @@
     var e = x.e || {}, b = '', s = [];
     if (x.src === 'f') {
       if (x.stage) s.push('Stage: ' + esc(x.stage)); if (x.up) s.push(esc(x.up.slice(0, 200))); s.push('Follow-up date: ' + esc(dlab(x.date)) + (x.over ? ' <b class="neg">(overdue)</b>' : ''));
-      if (x.mob) { var m = x.mob.replace(/\D/g, ''); if (m.length === 10) m = '91' + m; b += '<a class="cbtn" href="tel:+' + m + '">📞 Call</a><a class="cbtn wa" target="_blank" rel="noopener" href="https://wa.me/' + m + '">WhatsApp</a>'; }
+      if (x.mob) { var m = x.mob.replace(/\D/g, ''); if (m.length === 10) m = '91' + m; b += '<a class="cbtn" href="tel:+' + m + '">Call</a><a class="cbtn wa" target="_blank" rel="noopener" href="https://wa.me/' + m + '">WhatsApp</a>'; }
       b += '<button class="cbtn pr" onclick="calDone(\'' + key + '\')">✓ Done</button><button class="cbtn" onclick="calResched(\'' + key + '\')">Reschedule</button><button class="cbtn" onclick="calClose();LF.q=\'' + esc(x.title).replace(/'/g, "\\'") + '\';go(\'leads\')">Open lead</button>';
     } else {
       s.push((x.allDay ? 'All day' : t12(x.st) + (x.en ? ' – ' + t12(x.en) : '')) + ' · ' + SRC[x.src][0]);
@@ -193,8 +220,8 @@
       if (e.meet) b += '<a class="cbtn pr" target="_blank" rel="noopener" href="' + esc(e.meet) + '">Join Meet</a>';
       if (e.url) b += '<a class="cbtn" target="_blank" rel="noopener" href="' + esc(e.url) + '">Open in Google ↗</a>';
       if ((x.src === 'g' || x.src === 't') && !x.allDay) b += '<button class="cbtn" onclick="calEdit(\'' + key + '\')">✎ Edit / Reschedule</button>';
-      if ((x.src === 'g' || x.src === 't') && !x.allDay) b += '<button class="cbtn wa" onclick="calGuestsWa(\'' + key + '\')">💬 WhatsApp guests</button>';
-      if (x.src === 'g' || x.src === 't') b += '<button class="cbtn" style="color:var(--bad)" onclick="calDel(\'' + key + '\')">🗑 Delete</button>';
+      if ((x.src === 'g' || x.src === 't') && !x.allDay) b += '<button class="cbtn wa" onclick="calGuestsWa(\'' + key + '\')">WhatsApp guests</button>';
+      if (x.src === 'g' || x.src === 't') b += '<button class="cbtn" style="color:var(--bad)" onclick="calDel(\'' + key + '\')">Delete</button>';
       if (x.src === 'z') b += '<a class="cbtn" target="_blank" rel="noopener" href="https://bookings.zoho.in/">Open Zoho Bookings ↗</a>';
     }
     return '<div class="cdd ' + cls(x) + '"><div class="h">' + esc(x.title) + '</div><div class="s">' + s.join('<br>') + '</div><div class="b">' + b + '</div></div>';
@@ -292,7 +319,7 @@
         (o.recurring ? opt('one', 'This event only', true) + (o.mine ? opt('following', 'This and all following events') : '') + opt('all', 'All events in the series (past ones too)') : '') +
         (o.guests && o.mine ? '<label class="chk full"><input type="checkbox" id="cx_n" checked><span>E-mail the ' + o.guests + ' guest' + (o.guests > 1 ? 's' : '') + ' about the cancellation</span></label>' : '') +
         (o.mine ? '' : '<div class="note" style="grid-column:1/-1">Someone else organised this event. Deleting removes it from your calendar only.</div>') +
-        '</div><div class="lact"><button class="cbtn" onclick="calClose()">Cancel</button><button class="cbtn pr" style="background:var(--bad);border-color:var(--bad)" id="cx_go" onclick="calDelGo()">🗑 Delete</button></div>');
+        '</div><div class="lact"><button class="cbtn" onclick="calClose()">Cancel</button><button class="cbtn pr" style="background:var(--bad);border-color:var(--bad)" id="cx_go" onclick="calDelGo()">Delete</button></div>');
     }).catch(function (e) { calClose(); ldToast(msg(e), 1); });
   };
   window.calDelGo = function () {
@@ -302,7 +329,7 @@
     api('calDel2', { id: x.id, scope: scope, notify: !!(n && n.checked) }).then(function (o) {
       calClose(); KEY = ''; load(true);
       ldToast(o.scope === 'all' && r ? 'Whole series deleted ✓' : o.scope === 'following' ? 'This and following events deleted ✓' : 'Deleted ✓');
-    }).catch(function (e) { b.disabled = false; b.textContent = '🗑 Delete'; ldToast(msg(e), 1); });
+    }).catch(function (e) { b.disabled = false; b.textContent = 'Delete'; ldToast(msg(e), 1); });
   };
   // ── LMI-DELETE end
 
@@ -424,7 +451,7 @@
   document.head.appendChild(ccss);
   var _gRow = gRow, CHITS = [], CTMR = 0, CSEQ = 0;
   gRow = function (g) {
-    return _gRow(g).replace(/<\/div>$/, '<div class="gx"><button type="button" class="cbtn" onclick="calCPick(this)">👤 From contacts</button><label class="gsv" style="flex-direction:row"><input type="checkbox" class="gs"> Save to Google Contacts</label>' +
+    return _gRow(g).replace(/<\/div>$/, '<div class="gx"><button type="button" class="cbtn" onclick="calCPick(this)">From contacts</button><label class="gsv" style="flex-direction:row"><input type="checkbox" class="gs"> Save to Google Contacts</label>' +
       '<div class="gfind"><input type="search" placeholder="Type a name, mobile or e-mail" oninput="calCFind(this)"><div class="gres"></div></div></div></div>');
   };
   window.calCPick = function (b) { var f = b.parentNode.querySelector('.gfind'), on = f.style.display !== 'block'; f.style.display = on ? 'block' : 'none'; if (on) { var i = f.querySelector('input'); i.value = b.closest('.gst').querySelector('.gn').value; i.focus(); calCFind(i); } };
