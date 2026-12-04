@@ -138,8 +138,8 @@
       '<button class="cbtn" onclick="calToday()">Today</button><button class="cbtn" onclick="calWa()" title="Send today\'s agenda on WhatsApp">' + WAI + 'Share agenda</button></div>';
   }
   function layers(all) {
-    var cnt = { g: 0, z: 0, f: 0, t: 0 }; (CD ? CD.ev : []).forEach(function (e) { cnt[e.src]++; }); cnt.f = fus().length;
-    var col = { g: '#1D4ED8', z: '#0F766E', f: '#B45309', t: '#64748B' };
+    var cnt = { g: 0, z: 0, f: 0, t: 0, x: 0 }; (CD ? CD.ev : []).forEach(function (e) { cnt[e.src]++; }); cnt.f = fus().length;
+    var col = { g: '#1D4ED8', z: '#0F766E', f: '#B45309', t: '#64748B', x: '#9F1239' };
     return '<div class="clay">' + Object.keys(SRC).map(function (k) { return '<button class="' + (LAY[k] ? 'on' : '') + '" aria-pressed="' + (LAY[k] ? 'true' : 'false') + '" onclick="calLay(\'' + k + '\')"><i style="border-color:' + col[k] + ';background:' + (LAY[k] ? col[k] : '#fff') + '"></i><span>' + (k === 'f' ? 'Follow-ups' : SRC[k][0]) + '</span><b>' + cnt[k] + '</b></button>'; }).join('') + '</div>';
   }
   // ── LMI-STYLE end
@@ -183,7 +183,7 @@
     return h + '</div>';
   }
   function freeCard() {
-    return '<div class="card"><h3>Free slots</h3><div class="sub">Open times (10 AM – 7 PM IST) after Google, Zoho Bookings and tracker meetings.</div>' +
+    return '<div class="card"><h3>Free slots</h3><div class="sub">Open times within your working hours, outside unavailability, with 15 minutes kept free around every meeting.</div>' +
       '<div class="cfrm"><label><span>Date</span><input type="date" id="cfd" value="' + (DAYSEL || today()) + '"></label><label><span>Length</span><select id="cfl"><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="90">1.5 hours</option></select></label></div>' +
       '<div style="margin-top:10px"><button class="cbtn pr" onclick="calFree()">Find free slots</button></div><div id="cfs"></div></div>';
   }
@@ -191,7 +191,7 @@
     REG = {}; var all = items(), h = head() + sgBanner() + warns() + layers(all) + (CD ? overdue() : '');
     if (!CD) return h + '<div id="load" style="display:block;padding:40px;text-align:center;color:var(--mute)">Loading calendar…</div>';
     var body = V === 'agenda' ? vAgenda(all) : V === 'week' ? vWeek(all) : vMonth(all);
-    return h + body + freeCard() + '<div class="note" style="margin-top:10px">Blue = Google Calendar · teal = Zoho Bookings · amber/red = lead follow-ups (from the Leads tab; red = overdue) · grey = tracker-only. Tap anything to open it.</div>';
+    return h + body + freeCard() + '<div class="note" style="margin-top:10px">Blue = Google Calendar · teal = Zoho Bookings · amber/red = lead follow-ups (from the Leads tab; red = overdue) · grey = tracker-only · dark red = unavailable. Tap anything to open it.</div>';
   }
   function paint() { if (TAB !== 'cal') return; var sy = window.scrollY; var v = document.getElementById('view'); if (!v) return; v.innerHTML = html(); window.scrollTo(0, sy); var r = range(); if (KEY !== r[0] + '|' + r[1]) load(); }
 
@@ -620,9 +620,199 @@
   setInterval(function () { if (typeof D !== 'undefined' && D && !document.hidden && Date.now() - SGAT > (SG ? 600000 : 60000)) sgLoad(); sgBadge(); }, 1000);
   // ── LMI-SUGGEST end
 
+  // ── LMI-AVAIL start (unavailability, working hours, 15-minute gap warnings)
+  SRC.x = ['Unavailable', '#9F1239', 'cx']; LAY.x = 1;
+  var acss = document.createElement('style');
+  acss.textContent = '#view .cav{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(min-width:760px){#view .ctop .cav{display:flex;order:3;flex-basis:100%}}' +
+    '#view .cit.cx,#cld .cdd.cx{border-left-color:#9F1239;background:repeating-linear-gradient(135deg,#fff,#fff 7px,#FFF1F3 7px,#FFF1F3 14px)}#view .cdc .e.cx{background:#9F1239}' +
+    '@media(min-width:760px){#view .clay{grid-template-columns:repeat(5,minmax(0,1fr))}}' +
+    '#cld .avent{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;border:1px solid #E2E8F0;border-radius:10px;padding:10px;min-width:0}#cld .avent>*{min-width:0}#cld .avent .full{grid-column:1/-1}' +
+    '#cld .avdays{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}#cld .avdays button{border:1px solid #E2E8F0;background:#fff;border-radius:8px;padding:9px 0;font:600 12px Poppins,system-ui,sans-serif;color:#334155;cursor:pointer}#cld .avdays button.on{background:#0B1F4B;border-color:#0B1F4B;color:#fff}' +
+    '#cld .avslot{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:8px}#cld .avslot .cbtn{padding:0}' +
+    '#cld .avh{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin:0 0 6px}#cld .avh label{display:flex;gap:6px;align-items:center;font:600 13px Poppins,system-ui,sans-serif}#cld .avh label input{width:auto}' +
+    '#cld .avh input[type=time]{width:100%;box-sizing:border-box;border:1px solid #E2E8F0;border-radius:8px;padding:8px;font:13px Poppins,system-ui,sans-serif}#cld .avh input:disabled{opacity:.35}';
+  document.head.appendChild(acss);
+  var AV = null, AVED = null, AVPEND = null;
+  var AVWK = [1, 2, 3, 4, 5, 6, 0];
+  function avHm(m) { m = Math.min(1439, m); return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+  function avMn(t) { return t === '23:59' ? 1440 : +t.slice(0, 2) * 60 + +t.slice(3, 5); }
+  function avT(t) { return t === '24:00' || t === '23:59' ? 'midnight' : t12(t); }
+  function avLong(d) { return dlab(d) + ' ' + d.slice(0, 4); }
+  function avSum(b) {
+    return b.parts.map(function (p) {
+      var w = p.days.length ? 'Every ' + AVWK.filter(function (d) { return p.days.indexOf(d) >= 0; }).map(function (d) { return DNS[d]; }).join(', ') + ' from ' + avLong(p.from) + (p.to ? ' to ' + avLong(p.to) : '')
+        : p.to === p.from ? avLong(p.from) : (p.allDay ? '' : 'Daily ') + avLong(p.from) + ' to ' + avLong(p.to);
+      return w + ' · ' + (p.allDay ? 'whole day' : p.slots.map(function (s) { return avT(s[0]) + '–' + avT(s[1]); }).join(', '));
+    });
+  }
+  function avFail(e) { var m = msg(e); ldToast(/unknown|api/i.test(m) ? 'Availability is not set up on the server yet' : m, 1); }
+  function avReload(o) { if (o && o.state) AV = o.state; KEY = ''; load(true); }
+  function avSyncNote(o) { return o && o.sync && o.sync.error ? ' (15-min gaps will update shortly)' : ''; }
+  function avNeed(fn) { drawer('Unavailability', '<div class="note">Loading…</div>'); api('avList', {}).then(function (o) { AV = o; fn(); }).catch(function (e) { calClose(); avFail(e); }); }
+
+  function avPanel() {
+    var h = '<div class="sub">Blocked time shows as just “Busy” in Google Calendar and Zoho Bookings. Your reason is visible only here. ' + AV.gap + ' minutes are also kept free before and after every meeting.</div>';
+    if (!AV.google) h += '<div class="cwarn">Google Calendar is not connected, so Zoho Bookings will not see these blocks.</div>';
+    h += '<button class="cbtn pr" style="width:100%;margin:0 0 10px" onclick="avNew()">＋ Add unavailability</button>';
+    h += AV.blocks.length ? AV.blocks.map(function (b, i) {
+      return '<div class="cdd cx"><div class="h">' + esc(b.reason || 'Unavailable') + '</div><div class="s">' + avSum(b).map(esc).join('<br>') + (b.skip.length ? '<br>Except: ' + b.skip.map(function (d) { return esc(dlab(d)); }).join(', ') : '') + (b.synced ? '' : '<br><b>Not sent to Google</b>') +
+        '</div><div class="b"><button class="cbtn" onclick="avEdit(' + i + ')">✎ Edit</button><button class="cbtn" style="color:var(--bad)" onclick="avRemoveAt(' + i + ')">Delete</button></div></div>';
+    }).join('') : '<div class="note">No unavailability added yet.</div>';
+    drawer('Unavailability', h + '<div class="lact"><button class="cbtn" onclick="calClose()">Close</button></div>');
+  }
+  window.avOpen = function () { avNeed(avPanel); };
+  window.avBack = function () { avPanel(); };
+
+  function avBlank(d) { return { from: d || today(), to: '', days: [], allDay: true, slots: [] }; }
+  function avKind(p) { return p.days.length ? 'week' : p.to && p.to !== p.from ? 'range' : 'day'; }
+  function avSlotRow(s) { return '<div class="avslot"><input type="time" class="avs" aria-label="From" value="' + (s ? s[0] : '13:00') + '"><input type="time" class="ave" aria-label="To" value="' + (s ? (s[1] === '24:00' ? '23:59' : s[1]) : '14:00') + '"><button type="button" class="cbtn" onclick="avSlotDel(this)" aria-label="Remove slot">✕</button></div>'; }
+  function avEntry(p) {
+    var k = p.kind || avKind(p);
+    return '<div class="avent"><label class="full"><span>Type</span><select class="avk" onchange="avKindSet(this)">' + [['day', 'One day'], ['range', 'Date range (every day in it)'], ['week', 'Weekly repeat']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === k ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="avfw"><span class="avfl">Date</span><input type="date" class="avf" value="' + p.from + '"></label>' +
+      '<label class="avtw"><span class="avtl">To</span><input type="date" class="avt" value="' + (p.to || '') + '"></label>' +
+      '<div class="avdays">' + AVWK.map(function (d) { return '<button type="button" data-d="' + d + '" class="' + (p.days.indexOf(d) >= 0 ? 'on' : '') + '" onclick="this.classList.toggle(\'on\')">' + DNS[d] + '</button>'; }).join('') + '</div>' +
+      '<label class="chk full"><input type="checkbox" class="ava" onchange="avAll(this)"' + (p.allDay ? ' checked' : '') + '><span>Whole day</span></label>' +
+      '<div class="full avslots">' + (p.slots.length ? p.slots : [null]).map(avSlotRow).join('') + '<button type="button" class="cbtn avmore" onclick="avSlotAdd(this)" style="margin-top:8px">＋ Another time slot</button></div>' +
+      '<button type="button" class="cbtn full avrm" onclick="avEntryDel(this)">Remove this entry</button></div>';
+  }
+  function avShow() {
+    [].forEach.call(document.querySelectorAll('#cld .avent'), function (n) {
+      var k = n.querySelector('.avk').value, all = n.querySelector('.ava').checked;
+      n.querySelector('.avtw').style.display = k === 'day' ? 'none' : '';
+      n.querySelector('.avfw').style.gridColumn = k === 'day' ? '1/-1' : '';
+      n.querySelector('.avfl').textContent = k === 'day' ? 'Date' : k === 'week' ? 'Starting' : 'From';
+      n.querySelector('.avtl').textContent = k === 'week' ? 'Until (blank = no end)' : 'To';
+      n.querySelector('.avdays').style.display = k === 'week' ? '' : 'none';
+      n.querySelector('.avslots').style.display = all ? 'none' : 'contents';
+      [].forEach.call(n.querySelectorAll('.avslots>*'), function (c) { c.style.display = all ? 'none' : ''; if (c.classList.contains('avmore')) c.style.gridColumn = '1/-1'; });
+      n.querySelector('.avrm').style.display = document.querySelectorAll('#cld .avent').length > 1 ? '' : 'none';
+    });
+  }
+  function avForm(b) {
+    drawer(AVED ? 'Edit unavailability' : 'Add unavailability', '<div class="cfrm"><label class="full"><span>Reason (optional, only you see it)</span><input id="av_r" maxlength="200" placeholder="e.g. Travel, personal work, lunch"></label>' +
+      '<div class="full" id="av_list" style="grid-column:1/-1;display:grid;gap:10px">' + b.parts.map(avEntry).join('') + '</div>' +
+      '<button type="button" class="cbtn full" style="grid-column:1/-1" onclick="avEntryAdd()">＋ Add another date or entry</button></div>' +
+      '<div class="lact"><button class="cbtn" onclick="avBack()">Back</button><button class="cbtn pr" id="av_sv" onclick="avSaveGo()">Save</button></div>');
+    document.getElementById('av_r').value = b.reason || ''; avShow();
+  }
+  window.avNew = function (d) { AVED = null; avForm({ reason: '', parts: [avBlank(d || DAYSEL || today())] }); };
+  window.avEdit = function (i) { var b = AV.blocks[i]; if (!b) return; AVED = b; avForm(b); };
+  window.avKindSet = avShow; window.avAll = avShow;
+  window.avSlotAdd = function (btn) { btn.insertAdjacentHTML('beforebegin', avSlotRow(['16:00', '17:00'])); avShow(); };
+  window.avSlotDel = function (btn) { var row = btn.parentNode; if (row.parentNode.querySelectorAll('.avslot').length > 1) row.remove(); else ldToast('Keep one slot, or tick “Whole day”', 1); };
+  window.avEntryAdd = function () { document.getElementById('av_list').insertAdjacentHTML('beforeend', avEntry(avBlank())); avShow(); };
+  window.avEntryDel = function (btn) { btn.closest('.avent').remove(); avShow(); };
+
+  function avRead() {
+    var parts = [].map.call(document.querySelectorAll('#cld .avent'), function (n) {
+      var k = n.querySelector('.avk').value, from = n.querySelector('.avf').value, to = n.querySelector('.avt').value, all = n.querySelector('.ava').checked;
+      var days = k === 'week' ? [].map.call(n.querySelectorAll('.avdays button.on'), function (x) { return +x.getAttribute('data-d'); }) : [];
+      if (!from) throw new Error('Pick the date');
+      if (k === 'range' && !to) throw new Error('Pick the “To” date');
+      if (k === 'week' && !days.length) throw new Error('Tap at least one weekday');
+      if (k !== 'day' && to && to < from) throw new Error('The end date is before the start date');
+      var slots = all ? [] : [].map.call(n.querySelectorAll('.avslot'), function (r) {
+        var s = r.querySelector('.avs').value, e = r.querySelector('.ave').value; if (e === '00:00') e = '23:59';
+        if (!s || !e || e <= s) throw new Error('Each time slot needs an end time after its start time'); return [s, e];
+      });
+      return { from: from, to: k === 'day' ? from : to, days: days, allDay: all, slots: slots };
+    });
+    return { id: AVED ? AVED.id : '', reason: document.getElementById('av_r').value.trim(), parts: parts, skip: AVED ? AVED.skip : [] };
+  }
+  function avSend(p, b) {
+    var label = b.textContent; b.disabled = true; b.textContent = 'Saving…';
+    api('avSave', p).then(function (o) {
+      if (!o.saved) return avClash(p, o);
+      AV = o.state; avReload(); avPanel(); ldToast((o.google ? 'Saved ✓ Zoho Bookings will show this time as busy' : 'Saved in the tracker only') + avSyncNote(o));
+    }).catch(function (e) { b.disabled = false; b.textContent = label; avFail(e); });
+  }
+  window.avSaveGo = function () { var p; try { p = avRead(); } catch (e) { return ldToast(e.message, 1); } avSend(p, document.getElementById('av_sv')); };
+  function avClash(p, o) {
+    AVPEND = p;
+    drawer('Meetings in this time', '<div class="cwarn">' + (o.clash.length + o.more) + ' meeting' + (o.clash.length + o.more > 1 ? 's are' : ' is') + ' already booked in the time you want to block. Nothing is saved yet. Saving the block does not cancel or move them.</div>' +
+      o.clash.map(function (m, i) {
+        DREG['avc' + i] = { id: m.id, src: m.src };
+        return '<div class="cdd ' + SRC[m.src][2] + '"><div class="h">' + esc(m.title) + '</div><div class="s">' + esc(avLong(m.date)) + ' · ' + (m.st ? t12(m.st) + ' – ' + avT(m.en) : 'All day') + '</div><div class="b">' +
+          (m.src === 'z' ? '<a class="cbtn" target="_blank" rel="noopener" href="https://bookings.zoho.in/">Reschedule in Zoho ↗</a>' : m.st ? '<button class="cbtn" onclick="calEdit(\'avc' + i + '\')">Reschedule</button>' : '') + '</div></div>';
+      }).join('') + (o.more ? '<div class="note">…and ' + o.more + ' more.</div>' : '') +
+      '<div class="lact"><button class="cbtn" onclick="avRevise()">Change block</button><button class="cbtn pr" id="av_any" onclick="avAnyway()">Save block anyway</button></div>');
+  }
+  window.avRevise = function () { var p = AVPEND; avForm(p); };
+  window.avAnyway = function () { var p = JSON.parse(JSON.stringify(AVPEND)); p.force = true; avSend(p, document.getElementById('av_any')); };
+
+  function avDelete(id, date, ask, then) {
+    if (!confirm(ask)) return;
+    ldToast('Removing…');
+    api('avDel', { id: id, date: date }).then(function (o) { AV = o.state; avReload(); then(); ldToast('Removed ✓' + avSyncNote(o)); }).catch(avFail);
+  }
+  window.avRemoveAt = function (i) { var b = AV.blocks[i]; if (b) avDelete(b.id, '', 'Delete “' + (b.reason || 'Unavailable') + '”' + (b.parts.length > 1 || b.parts[0].to !== b.parts[0].from ? ' with all its dates' : '') + '?', avPanel); };
+  window.avFromItem = function (key, what) {
+    var x = get(key); if (!x) return; var bid = x.e.bid, date = x.date;
+    if (what === 'date') return avDelete(bid, date, 'Free up ' + avLong(date) + ' only? The other dates stay blocked.', calClose);
+    if (what === 'all') return avDelete(bid, '', 'Delete this unavailability' + (x.e.repeat ? ' with all its dates' : '') + '?', calClose);
+    avNeed(function () { var b = AV.blocks.filter(function (y) { return y.id === bid; })[0]; if (!b) { avPanel(); return ldToast('This block has changed — pick it from the list', 1); } AVED = b; avForm(b); });
+  };
+
+  // working hours
+  window.avHoursOpen = function () {
+    avNeed(function () {
+      var h = AV.hours;
+      drawer('Working hours', '<div class="sub">Nothing can be booked outside these hours from the tracker or a guest reschedule link. Zoho Bookings keeps its own working hours, so set the same hours there too, or tick the box below.</div>' +
+        AVWK.map(function (d) {
+          var x = h.days[d];
+          return '<div class="avh" data-d="' + d + '"><label><input type="checkbox" onchange="avDayTick(this)"' + (x ? ' checked' : '') + '>' + DNS[d] + '</label><input type="time" class="avs" value="' + avHm(x ? x[0] : 600) + '"' + (x ? '' : ' disabled') + '><input type="time" class="ave" value="' + avHm(x ? x[1] : 1140) + '"' + (x ? '' : ' disabled') + '></div>';
+        }).join('') + '<button type="button" class="cbtn" onclick="avCopy()">Copy Monday’s hours to all working days</button>' +
+        '<div class="cfrm" style="margin-top:10px"><label class="chk full"><input type="checkbox" id="av_z"' + (h.zoho ? ' checked' : '') + '><span>Also send off-hours to Zoho Bookings (adds repeating “Busy” entries to your Google calendar)</span></label></div>' +
+        '<div class="lact"><button class="cbtn" onclick="calClose()">Cancel</button><button class="cbtn pr" id="av_hs" onclick="avHoursSave()">Save</button></div>');
+    });
+  };
+  window.avDayTick = function (c) { [].forEach.call(c.closest('.avh').querySelectorAll('input[type=time]'), function (i) { i.disabled = !c.checked; }); };
+  window.avCopy = function () {
+    var m = document.querySelector('#cld .avh[data-d="1"]');
+    [].forEach.call(document.querySelectorAll('#cld .avh'), function (r) { if (!r.querySelector('input[type=checkbox]').checked) return; r.querySelector('.avs').value = m.querySelector('.avs').value; r.querySelector('.ave').value = m.querySelector('.ave').value; });
+  };
+  window.avHoursSave = function () {
+    var days = [], bad = '';
+    [].forEach.call(document.querySelectorAll('#cld .avh'), function (r) {
+      var d = +r.getAttribute('data-d'), on = r.querySelector('input[type=checkbox]').checked, s = r.querySelector('.avs').value, e = r.querySelector('.ave').value; if (e === '00:00') e = '23:59';
+      if (on && (!s || !e || e <= s)) bad = DNS[d] + ': end time must be after start time';
+      days[d] = on ? [avMn(s || '10:00'), avMn(e || '19:00')] : null;
+    });
+    if (bad) return ldToast(bad, 1);
+    var b = document.getElementById('av_hs'); b.disabled = true; b.textContent = 'Saving…';
+    api('avHours', { days: days, zoho: document.getElementById('av_z').checked }).then(function (o) { avReload(o); calClose(); ldToast('Working hours saved ✓'); })
+      .catch(function (e) { b.disabled = false; b.textContent = 'Save'; avFail(e); });
+  };
+
+  // hook into the calendar screens
+  var _avHead = head;
+  head = function () { return _avHead().replace(/<\/div>$/, '<div class="cav"><button class="cbtn" onclick="avOpen()">⛔ Unavailability</button><button class="cbtn" onclick="avHoursOpen()">Working hours</button></div></div>'); };
+  var _avDetail = detail;
+  detail = function (x, key) {
+    if (x.src !== 'x') return _avDetail(x, key);
+    return '<div class="cdd cx"><div class="h">' + esc(x.title) + '</div><div class="s">' + (x.allDay ? 'Whole day' : t12(x.st) + ' – ' + avT(x.en)) + ' · ' + esc(avLong(x.date)) + (x.e.repeat ? '<br>Part of a multi-date block' : '') + '</div><div class="b">' +
+      '<button class="cbtn" onclick="avFromItem(\'' + key + '\',\'edit\')">✎ Edit block</button>' + (x.e.repeat ? '<button class="cbtn" onclick="avFromItem(\'' + key + '\',\'date\')">Free this date only</button>' : '') +
+      '<button class="cbtn" style="color:var(--bad)" onclick="avFromItem(\'' + key + '\',\'all\')">Delete</button></div></div>';
+  };
+  var _avDay = dayItems;
+  dayItems = function (d) { return _avDay(d) + (d >= today() ? '<div style="margin-top:8px"><button class="cbtn" onclick="avDayBlock(\'' + d + '\')">⛔ Mark me unavailable on this day</button></div>' : ''); };
+  window.avDayBlock = function (d) { avNeed(function () { AVED = null; avForm({ reason: '', parts: [avBlank(d)] }); }); };
+  var _avApi = api;
+  api = function (name, d) {
+    var pr = _avApi(name, d);
+    if (name !== 'calSave3') return pr;
+    return pr.catch(function (e) {
+      var m = String(e && e.message || ''); if (m.indexOf('LMI-CLASH') !== 0) throw e;
+      if (!confirm('Please check before saving:\n' + m.slice(9) + '\n\nSave this meeting anyway?')) throw new Error('Not saved — change the time and save again');
+      var f = {}; Object.keys(d).forEach(function (k) { f[k] = d[k]; }); f.force = true; return _avApi(name, f);
+    });
+  };
+  // ── LMI-AVAIL end
+
   // ── WhatsApp agenda (opens WhatsApp with the text pre-filled; pick “Message yourself” or any chat)
   window.calWa = function () {
-    var td = today(), l = onDay(items(), td), f = fus(), ev = l.filter(function (x) { return x.src !== 'f'; }), due = f.filter(function (x) { return x.date === td; }), ov = f.filter(function (x) { return x.over; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var td = today(), l = onDay(items(), td), f = fus(), ev = l.filter(function (x) { return x.src !== 'f' && x.src !== 'x'; }), due = f.filter(function (x) { return x.date === td; }), ov = f.filter(function (x) { return x.over; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var t = ['*Agenda — ' + dlab(td) + '*', '', '*Meetings (' + ev.length + ')*'];
     if (ev.length) ev.forEach(function (x) { t.push('• ' + (x.allDay ? 'All day' : t12(x.st)) + ' — ' + x.title + (x.e && x.e.meet ? ' ' + x.e.meet : '')); }); else t.push('• none');
     t.push('', '*Follow-ups due today (' + due.length + ')*'); if (due.length) due.forEach(function (x) { t.push('• ' + x.title + (x.stage ? ' (' + x.stage + ')' : '')); }); else t.push('• none');
