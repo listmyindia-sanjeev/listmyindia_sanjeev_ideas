@@ -1,0 +1,16 @@
+{
+  "id": "/mytracker/",
+  "name": "LMI Tracker",
+  "short_name": "LMI Tracker",
+  "description": "List My India™ Founder Tracker",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05132D",
+  "theme_color": "#05132D",
+  "icons": [
+    { "src": "lmi-tracker-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "lmi-tracker-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "lmi-tracker-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
