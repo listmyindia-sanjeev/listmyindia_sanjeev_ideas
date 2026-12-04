@@ -52,6 +52,8 @@
     var slots = document.querySelectorAll('header .acct, header .mbar');   // dashboard header: desktop and phone
     if (!slots.length) { document.body.appendChild(arrow('lmi-float')); return; }
     [].forEach.call(slots, function (s) { s.appendChild(arrow('lmi-in'));   /* last = far right corner */ });
+    fit(); window.addEventListener('load', fit); window.addEventListener('resize', fit);
+    var chip = document.getElementById('pchip'); if (chip) new MutationObserver(fit).observe(chip, { childList: true, characterData: true, subtree: true });
   }
   // on narrow phones, drop the small "Founder Tracker" caption rather than let the buttons cover it
   function fit() {
