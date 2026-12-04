@@ -228,11 +228,26 @@
     var u = upd(b).localeCompare(upd(a)); if (u) return u;               // 2. latest updated
     return sr(b) - sr(a);                                                // 3. latest entered
   }
+  // LMI-NEWTOP start — default order: the 10 newest entries on top, then latest follow-up → latest updated
+  var NEWTOP = 10;
+  function newestFirst() {
+    var top = {};
+    ((D.leads && D.leads.rows) || []).slice().sort(function (a, b) { return sr(b) - sr(a); }).slice(0, NEWTOP).forEach(function (r) { top[r[0]] = 1; });
+    return function (a, b) {
+      var x = top[a[0]], y = top[b[0]];
+      if (x && y) return sr(b) - sr(a);
+      if (x || y) return x ? -1 : 1;
+      return defaultCmp(a, b);
+    };
+  }
+  try { if (!localStorage.getItem('lmiLeadSortV2')) { LS.k = ''; LS.dir = -1; localStorage.removeItem('lmiLeadSort'); localStorage.setItem('lmiLeadSortV2', '1'); } } catch (e) {}
+  // LMI-NEWTOP end
   var _f2 = ldFilter;
   ldFilter = function () {
     var rows = _f2.apply(this, arguments).slice();
     var by = LS.k ? cmpBy(LS.k, LS.dir) : null;
-    return rows.sort(function (a, b) { return (by && by(a, b)) || defaultCmp(a, b); });
+    var base = by ? defaultCmp : newestFirst();
+    return rows.sort(function (a, b) { return (by && by(a, b)) || base(a, b); });
   };
   window.lsSet = function (k) {
     if (k === LS.k && k) LS.dir = -LS.dir;
@@ -243,7 +258,7 @@
   function isDate(k) { return /^(Next follow-up|Last updated|Sr\.|Latest Update)$/.test(k); }
   function dirTxt() { return isDate(LS.k) ? (LS.dir > 0 ? 'oldest first' : 'latest first') : LS.k === 'Stage' ? (LS.dir > 0 ? 'New → Converted' : 'Converted → New') : (LS.dir > 0 ? 'A → Z' : 'Z → A'); }
   function lsLabel() {
-    if (!LS.k) return 'latest follow-up → latest updated → latest entered';
+    if (!LS.k) return '10 newest entries → latest follow-up → latest updated';
     var c = SORT_COLS.filter(function (x) { return x[0] === LS.k; })[0];
     return (c ? c[1] : LS.k) + ' (' + dirTxt() + ')';
   }
