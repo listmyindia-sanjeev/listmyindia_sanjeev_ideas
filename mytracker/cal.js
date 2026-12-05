@@ -859,99 +859,17 @@
   };
   // ── LMI-AVAIL end
 
-  // ── LMI-FUMSG start (follow-up message on a lead card → WhatsApp)
-  var fmcss = document.createElement('style');
-  fmcss.textContent = '#cld .fmh{background:#F1F5FB;border-radius:8px;padding:9px 11px;margin:0 0 10px;font:12.5px/1.5 Poppins,system-ui,sans-serif;color:#334155;max-height:140px;overflow:auto;overflow-wrap:anywhere}#cld .fmh b{color:#0B1530}' +
-    '#cld .fmc{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}#cld .fmc .cbtn{min-height:34px;padding:5px 11px;font-size:12px}#cld #fm_t{min-height:190px;resize:vertical;line-height:1.5}' +
-    '#cld .fmf{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#cld .fmf .cbtn{flex:1 1 110px;min-height:44px}#cld .fmf .go{flex-basis:100%;background:#128C4B;border-color:#128C4B;color:#fff}';
-  document.head.appendChild(fmcss);
-  var FM = null;
-  var FMKIND = [['auto', 'Suggested'], ['call', 'After call'], ['met', 'After meeting'], ['shown', 'After presentation'], ['miss', 'Couldn’t connect'], ['blank', 'Write my own']];
-  function fmName(t) {
-    var w = String(t || '').split(/\s+[-–—|]\s+|\(|\/|,/)[0].trim().split(/\s+/);
-    while (w.length > 1 && (/^(vv|li|lmi|lead|iitf|mr|mrs|ms|dr|shri|smt|ca|adv)\.?$/i.test(w[0]) || w[0].replace(/\./g, '').length < 2)) w.shift();
-    var n = w[0] || ''; return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
-  }
-  function fmUps(x) { return ((D.leadUps || {})[x.row] || []).filter(function (u) { return u && u.x; }); }
-  // the lead's own notes are private: they only choose the wording, they are never copied into the message
-  function fmNote(x) {
-    var l = fmUps(x).filter(function (u) { return !/^(WhatsApp message|Meeting set|Follow-up rescheduled)/i.test(u.x); });
-    return String(l.length ? l[l.length - 1].x : x.up || '');
-  }
-  function fmKind(x) {
-    var n = fmNote(x), s = String(x.stage || '');
-    if (/not (picked|answer|reachable|available)|did ?n.?t (pick|answer)|no (answer|response)|could ?n.?t (connect|reach)|busy|driving|switched off|call(ed)? (me )?(back|later)/i.test(n)) return 'miss';
-    if (/present/i.test(s)) return 'shown';
-    if (/\bmet\b/i.test(s)) return 'met';
-    return 'call';
-  }
-  function fmText(x, kind) {
-    var hi = 'Hi ' + (fmName(x.title) || 'there') + ',\n\n', sign = '\n\nRegards,\nSanjeev Kumar\nList My India™\nwww.listmyindia.com';
-    if (kind === 'auto') kind = fmKind(x);
-    if (kind === 'blank') return hi + sign;
-    var all = fmUps(x).map(function (u) { return u.x; }).join(' ') + ' ' + (x.up || '');
-    var topic = /growth partner/i.test(all) ? 'the Growth Partner opportunity with List My India' : /franchise/i.test(all) ? 'the List My India franchise opportunity' : 'List My India';
-    var body = {
-      call: 'It was nice speaking with you. I am following up on our conversation about ' + topic + '.\n\nPlease let me know if you have any questions, or a good time for us to talk again.',
-      met: 'Thank you for your time when we met. I hope the idea behind ' + topic + ' was clear.\n\nDo you have any questions? I would be happy to discuss the next step whenever convenient.',
-      shown: 'Thank you for going through our presentation on ' + topic + '.\n\nI would like to hear your thoughts. When would be a good time to discuss your questions and the next step?',
-      miss: 'I tried to connect with you about ' + topic + ' but we could not talk properly.\n\nPlease share a time that suits you and I will call.'
-    }[kind];
-    return hi + body + sign;
-  }
-  function fmDraft(row, v) {
-    try { var k = 'lmiFuDraft' + row; if (v === undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {}
-    return '';
-  }
-  function fmNum(m) { m = String(m || '').replace(/\D/g, ''); if (m.length === 11 && m.charAt(0) === '0') m = m.slice(1); if (m.length === 10) m = '91' + m; return m.length >= 11 && m.length <= 15 ? m : ''; }
+  // ── LMI-FUMSG start (follow-up card → shared WhatsApp message writer, lmimsg.js)
   window.fmOpen = function (key) {
-    var x = get(key); if (!x) return; FM = x;
-    var ups = fmUps(x).slice(-3).reverse(), hist = ups.length ? ups.map(function (u) { return '<b>' + esc(u.d ? dlab(u.d) : 'Earlier') + ':</b> ' + esc(u.x); }).join('<br>') : x.up ? esc(x.up) : 'No updates yet.';
-    var saved = fmDraft(x.row);
-    drawer('Follow-up message — ' + x.title,
-      '<div class="fmh"><b>Stage:</b> ' + esc(x.stage || '—') + '<br>' + hist + '<br><small>Your notes, for reference. They are not added to the message.</small></div>' +
-      '<div class="fmc">' + FMKIND.map(function (k) { return '<button type="button" class="cbtn" onclick="fmUse(\'' + k[0] + '\')">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="cfrm"><label class="full"><span>Message (edit freely)</span><textarea id="fm_t" rows="9" maxlength="1500" oninput="fmKeep()"></textarea></label>' +
-      '<label class="full"><span>WhatsApp number</span><input id="fm_m" inputmode="tel" placeholder="Leave blank to choose the chat in WhatsApp"></label>' +
-      '<label class="chk full"><input type="checkbox" id="fm_s" checked><span>Save this as a dated update on the lead</span></label>' +
-      '<label class="full"><span>Next follow-up date (blank = no change)</span><input type="date" id="fm_d" min="' + today() + '"></label></div>' +
-      '<div class="fmf"><button class="cbtn go" onclick="fmSend()">Open in WhatsApp</button><button class="cbtn" onclick="fmCopy()">Copy text</button><button class="cbtn" onclick="fmBack()">‹ Back</button></div>');
-    document.getElementById('fm_t').value = saved || fmText(x, 'auto');
-    document.getElementById('fm_m').value = x.mob || '';
-    FM.auto = saved ? '' : document.getElementById('fm_t').value;
-  };
-  window.fmKeep = function () { if (FM) fmDraft(FM.row, document.getElementById('fm_t').value); };
-  window.fmUse = function (kind) {
-    var t = document.getElementById('fm_t'); if (!t || !FM) return;
-    if (t.value.trim() && t.value !== FM.auto && !confirm('Replace the message you have typed?')) return;
-    t.value = FM.auto = fmText(FM, kind); fmDraft(FM.row, ''); if (kind === 'blank') { var at = t.value.indexOf('\n\n') + 2; t.focus(); t.setSelectionRange(at, at); }
-  };
-  window.fmBack = function () { if (!FM) return calClose(); DREG.fm = FM; drawer(FM.title, detail(FM, 'fm')); };
-  window.fmCopy = function () {
-    var t = document.getElementById('fm_t');
-    var old = function () { t.select(); try { document.execCommand('copy'); ldToast('Copied ✓'); } catch (e) { ldToast('Select the text and copy it', 1); } };
-    if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(function () { ldToast('Copied ✓'); }, old); else old();
-  };
-  window.fmSend = function () {
-    var x = FM, text = document.getElementById('fm_t').value.trim(); if (!x) return;
-    if (!text) return ldToast('Type a message first', 1);
-    var raw = document.getElementById('fm_m').value.trim(), num = fmNum(raw); if (raw && !num) return ldToast('Check the WhatsApp number', 1);
-    var keep = document.getElementById('fm_s').checked, next = document.getElementById('fm_d').value;
-    window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
-    fmDraft(x.row, ''); calClose();
-    if (!keep && !next) return;
-    var short = text.replace(/\n+Regards,[\s\S]*$/, '').replace(/\s+/g, ' ').slice(0, 500);
-    var job = Promise.resolve();
-    if (keep) job = job.then(function () { return leadApi('leadUp', { r: x.row, add: 'WhatsApp message: ' + short, dt: today() }); });
-    if (next) job = job.then(function () { return leadApi('leadSave', { r: x.row, v: { 'Next follow-up': next } }); });
-    job.then(function () { paint(); ldToast(next ? 'Saved ✓ next follow-up ' + dlab(next) : 'Update saved ✓'); })
-      .catch(function (e) { ldToast('WhatsApp opened, but the lead was not updated: ' + msg(e), 1); });
+    var x = get(key); if (!x || !window.lmiMsg) return;
+    calClose(); window.lmiMsg.lead(x.row, { title: x.title, mob: x.mob, after: function () { paint(); } });
   };
   var _fmDetail = detail;
   detail = function (x, key) {
     var h = _fmDetail(x, key);
     if (x.src !== 'f') return h;
-    return h.replace(/<\/div><\/div>$/, '<button class="cbtn pr" style="flex:1 1 100%" onclick="fmOpen(\'' + key + '\')">✍ Write follow-up message</button></div></div>');
+    var t = window.lmiMsg ? window.lmiMsg.label(x.row) : '✍ Write message';
+    return h.replace(/<\/div><\/div>$/, '<button class="cbtn pr" style="flex:1 1 100%" onclick="fmOpen(\'' + key + '\')">' + t + '</button></div></div>');
   };
   // ── LMI-FUMSG end
 
