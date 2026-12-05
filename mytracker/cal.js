@@ -868,8 +868,9 @@
   var FM = null;
   var FMKIND = [['auto', 'Suggested'], ['call', 'After call'], ['met', 'After meeting'], ['shown', 'After presentation'], ['miss', 'Couldn’t connect'], ['blank', 'Write my own']];
   function fmName(t) {
-    var n = String(t || '').split(/\s+[-–—|]\s+|\(/)[0].replace(/^\s*vv\s+/i, '').trim().split(/\s+/)[0] || '';
-    return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
+    var w = String(t || '').split(/\s+[-–—|]\s+|\(|\/|,/)[0].trim().split(/\s+/);
+    while (w.length > 1 && (/^(vv|li|lmi|lead|iitf|mr|mrs|ms|dr|shri|smt|ca|adv)\.?$/i.test(w[0]) || w[0].replace(/\./g, '').length < 2)) w.shift();
+    var n = w[0] || ''; return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
   }
   function fmUps(x) { return ((D.leadUps || {})[x.row] || []).filter(function (u) { return u && u.x; }); }
   // the lead's own notes are private: they only choose the wording, they are never copied into the message
