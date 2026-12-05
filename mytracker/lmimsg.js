@@ -33,14 +33,18 @@
   function compact(p) { return 'Also open to you: ' + others(p).map(function (k) { return P[k].name; }).join(', ') + '. Ask me about any of them.'; }
   var NOTE = 'Any earnings depend on actual results and are not guaranteed.';
 
-  function compose(c, o) {      // o = {kind: step number | 'miss' | 'blank', prof, link}
+  var STAR_PRICE = '₹99/month', STAR_SETUP = '₹99';
+  var L_OFFER = '1️⃣ *Free Listing (free forever)*\n▸ Put your business on List My India, so people in your area can find you\n\n2️⃣ *Premium Listing: LMI Star*\n🔥 Limited-period offer: *' + STAR_PRICE + '* + ' + STAR_SETUP + ' one-time setup fee (+ GST)\n▸ *Lead capture:* receive enquiries from interested customers\n▸ Add *unlimited product and service categories*, each with a thumbnail image\n▸ ⭐ *Most important:* post *one photo or video (up to 30 seconds) every day* to show your work and build credibility';
+  var L_VOUCHER = '🎁 You can also earn Amazon gift vouchers by referring others, with no investment (programme terms apply).';
+  function compose(c, o) {      // o = {kind: step number | 'list' | 'miss' | 'blank', prof, link}
     var p = o.prof, me = P[p], hi = 'Hi ' + (name(c.title) || 'there') + ',\n\n';
     if (o.kind === 'blank') return hi + SIGN;
     var when = c.last && c.last.date ? ' of ' + c.last.date : '';
     var open = c.replied ? 'Thank you for your time. Further to our last conversation,' : c.last ? 'Following my earlier message' + when + ',' : c.iitf === 'stall' ? 'Thank you for visiting the List My India stall at IITF 2026, Bharat Mandapam.' : c.iitf === 'ref' ? 'Thank you for joining List My India.' : 'Greetings from List My India!';
     var join = o.link ? '\n\nJoin free here (my referral link): ' + LINK : '';
     var b;
-    if (o.kind === 'miss') b = ['I tried to connect with you about ' + me.tag + ' but we could not talk. Please share a time that suits you.', V_SHORT + join, compact(p)];
+    if (o.kind === 'list') b = [open + (/,$/.test(open) ? ' here are the details for listing your business.' : ' We invite you to list your business with us.') + ' You have two options:', L_OFFER, 'Shall I help you set it up? Please share your business name, category, area and PIN code.' + join, L_VOUCHER];
+    else if (o.kind === 'miss') b = ['I tried to connect with you about ' + me.tag + ' but we could not talk. Please share a time that suits you.', V_SHORT + join, compact(p)];
     else if (o.kind === 2) b = [open + ' here is the easiest way to begin.', V_HOW + join, me.line, compact(p)];
     else if (o.kind === 3) b = [open + ' I would like to take ' + me.tag + ' forward with you.', me.line, me.ask, V_SHORT + join, compact(p)];
     else if (o.kind === 4) b = [open + ' apart from ' + me.tag + ', there is more you can do with us.', list(p), V_SHORT + join, 'Which one would you like to know more about?', NOTE];
@@ -60,13 +64,13 @@
     while (w.length > 1 && (/^(vv|li|lmi|lead|iitf|mr|mrs|ms|dr|shri|smt|ca|adv)\.?$/i.test(w[0]) || w[0].replace(/\./g, '').length < 2)) w.shift();
     var n = w[0] || ''; return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
   }
-  var SENT = /^WhatsApp message(?: \[S(\d) (\w+)\])?: ?([\s\S]*)$/, SYS = /^(Meeting set|Follow-up rescheduled)/i;
+  var SENT = /^WhatsApp message(?: \[S(\d) (\w+)(?: (\w+))?\])?: ?([\s\S]*)$/, SYS = /^(Meeting set|Follow-up rescheduled)/i;
   var MISS = /not (picked|answer|reachable|available)|did ?n.?t (pick|answer)|no (answer|response)|could ?n.?t (connect|reach)|busy|driving|switched off|call(ed)? (me )?(back|later)/i;
   // reads the history: last message sent, anything noted after it, and what to send next
   function history(c, ups) {
     var i, at = -1;
     for (i = ups.length - 1; i >= 0; i--) if (SENT.test(ups[i].x)) { at = i; break; }
-    if (at >= 0) { var m = ups[at].x.match(SENT); c.last = { step: m[1] === undefined ? 1 : +m[1], prof: P[m[2]] ? m[2] : '', text: m[3], date: nice(ups[at].d), today: String(ups[at].d).slice(0, 10) === iso() }; }
+    if (at >= 0) { var m = ups[at].x.match(SENT); c.last = { step: m[1] === undefined ? 1 : +m[1], prof: P[m[2]] ? m[2] : '', offer: m[3] === 'list', text: m[4], date: nice(ups[at].d), today: String(ups[at].d).slice(0, 10) === iso() }; }
     var after = ups.slice(at + 1).filter(function (u) { return !SENT.test(u.x) && !SYS.test(u.x); });
     c.note = after.length ? after[after.length - 1].x : '';
     c.replied = at >= 0 && !!c.note;
@@ -151,7 +155,7 @@
       if (e.target === o) return close();
       var b = e.target.closest('button'); if (!b || !S) return; var d = b.dataset;
       if (d.p) { if (replaceOk()) { S.prof = d.p; fill(); } }
-      else if (d.k) { if (replaceOk()) { S.kind = /^\d$/.test(d.k) ? +d.k : d.k; fill(); } }
+      else if (d.k) { if (replaceOk()) { S.kind = /^\d$/.test(d.k) ? +d.k : d.k; if (d.k === 'list') S.prof = 'biz'; fill(); } }
       else if (d.a === 'x') close(); else if (d.a === 'copy') copy(); else if (d.a === 'send') send(); else if (d.a === 'yes') record(b); else if (d.a === 'no') { pend(S.c.key, null); S.noPend = 1; edit(S.c); } else if (d.a === 'again') openWa(S.p);
     });
     return o.querySelector('.bd');
@@ -165,11 +169,11 @@
   function edit(c) {
     var bd = shell('Message — ' + (c.title || '—')), next = suggest(c);
     var L = c.ups.filter(function (u) { return !SENT.test(u.x); }).slice(-2).reverse();
-    var last = c.last ? '<details><summary>Last message sent' + (c.last.date ? ' on ' + h(c.last.date) : '') + (c.last.saved ? ' (saved IITF message)' : ' · ' + h(STEP[c.last.step] || 'own message')) + ' — tap to read</summary><div>' + h(c.last.text) + '</div></details>' : '<div class="hs">No message recorded yet.</div>';
+    var last = c.last ? '<details><summary>Last message sent' + (c.last.date ? ' on ' + h(c.last.date) : '') + (c.last.saved ? ' (saved IITF message)' : ' · ' + h(c.last.offer ? 'Business listing offer' : STEP[c.last.step] || 'own message')) + ' — tap to read</summary><div>' + h(c.last.text) + '</div></details>' : '<div class="hs">No message recorded yet.</div>';
     bd.innerHTML = '<div class="hs">' + h(c.about) + (L.length ? '<br>' + L.map(function (u) { return '<b>' + h(nice(u.d) || 'Earlier') + ':</b> ' + h(u.x.slice(0, 220)); }).join('<br>') : '') + '<br><small>Your notes are for reference and are not added to the message.</small></div>' + last +
       (c.last && c.last.today ? '<div class="er">You have already recorded a message to them today.</div>' : '') +
       '<div class="lb">Profile</div><div class="ch">' + PROF.map(function (p) { return '<button type="button" data-p="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="lb">Message · suggested next: ' + h(next === 'miss' ? 'Couldn’t connect' : STEP[next]) + '</div><div class="ch">' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-k="' + i + '">' + i + '. ' + STEP[i] + '</button>'; }).join('') + '<button type="button" data-k="miss">Couldn’t connect</button><button type="button" data-k="blank">Write my own</button></div>' +
+      '<div class="lb">Message · suggested next: ' + h(next === 'miss' ? 'Couldn’t connect' : STEP[next]) + '</div><div class="ch"><button type="button" data-k="list">🏪 Business listing offer</button>' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-k="' + i + '">' + i + '. ' + STEP[i] + '</button>'; }).join('') + '<button type="button" data-k="miss">Couldn’t connect</button><button type="button" data-k="blank">Write my own</button></div>' +
       '<label class="ck"><input type="checkbox" id="lmm_l">Include my referral join link</label>' +
       '<label>Text (edit freely)<textarea id="lmm_t" rows="11" maxlength="1900"></textarea></label>' +
       '<label>WhatsApp number<input id="lmm_m" inputmode="tel" placeholder="Leave blank to choose the chat in WhatsApp"></label>' +
@@ -194,7 +198,8 @@
     if (!msg) return void (el('lmm_e').textContent = 'Type a message first');
     if (raw && !to) return void (el('lmm_e').textContent = 'Check the WhatsApp number');
     var step = typeof S.kind === 'number' ? S.kind : (S.c.last ? S.c.last.step : 0);
-    var p = { msg: msg, to: to, step: step, prof: S.prof, d: iso() };
+    if (S.kind === 'list') step = step || 1;
+    var p = { msg: msg, to: to, step: step, prof: S.prof, offer: S.kind === 'list', d: iso() };
     openWa(p); pend(S.c.key, p); confirmView(S.c, p);
   }
   function confirmView(c, p) {
@@ -213,7 +218,7 @@
   function record(btn) {
     var c = S.c, p = S.p, next = el('lmm_d') ? el('lmm_d').value : '', mine = S;
     var body = p.msg.split(SIGN).join('').trim();
-    var text = Array.from('WhatsApp message [S' + p.step + ' ' + p.prof + ']: ' + body).slice(0, 1900).join('').replace(/\n• /g, '\n▸ ');
+    var text = Array.from('WhatsApp message [S' + p.step + ' ' + p.prof + (p.offer ? ' list' : '') + ']: ' + body).slice(0, 1900).join('').replace(/\n• /g, '\n▸ ');
     btn.disabled = true; btn.textContent = 'Saving…';
     var job;
     if (c.lead) {
@@ -251,7 +256,7 @@
     edit(c);
   }
   function label(c) { if (!c) return '✍ Write message'; if (pend(c.key)) return '✍ Sent? Confirm'; var n = suggest(c); return c.last ? '✍ Next message: ' + (n === 'miss' ? 'Couldn’t connect' : STEP[n]) : '✍ Write message'; }
-  function lastLine(c) { return c && c.last ? 'Last sent' + (c.last.date ? ' ' + c.last.date : '') + ' · ' + (c.last.saved ? 'saved IITF message' : STEP[c.last.step] || 'own message') : ''; }
+  function lastLine(c) { return c && c.last ? 'Last sent' + (c.last.date ? ' ' + c.last.date : '') + ' · ' + (c.last.saved ? 'saved IITF message' : c.last.offer ? 'Business listing offer' : STEP[c.last.step] || 'own message') : ''; }
   window.lmiMsg = { lead: function (row, opt) { open(leadCtx(+row, opt)); }, visitor: function (n) { open(iitfCtx(+n)); }, label: function (row) { return label(leadCtx(+row)); } };
 
   // ── Leads tab: button in the form and in the list
