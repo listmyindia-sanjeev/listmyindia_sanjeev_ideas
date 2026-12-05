@@ -76,10 +76,16 @@
     var after = ups.slice(at + 1).filter(function (u) { return !SENT.test(u.x) && !SYS.test(u.x); });
     c.note = after.length ? after[after.length - 1].x : '';
     c.replied = at >= 0 && !!c.note;
+    c.offered = ups.some(function (u) { var m = u.x.match(SENT); return !!m && m[3] === 'list'; });
     c.ups = ups;
   }
-  function nextStep(c) { return c.last ? Math.min(c.last.step + 1, 5) : 1; }
-  function suggest(c) { return MISS.test(c.note) ? 'miss' : nextStep(c); }
+  // Serial order on screen. Business owners get the listing offer as no. 2, right after the introduction.
+  // (Saved records keep their old step numbers, so earlier history still reads correctly.)
+  var ORDER = [1, 'list', 2, 3, 4, 5];
+  function nm(k) { return k === 'miss' ? 'Couldn’t connect' : k === 'list' ? 'Business listing offer' : STEP[k] || 'own message'; }
+  function serial(k) { var i = ORDER.indexOf(k); return i < 0 ? '' : (i + 1) + '. '; }
+  function after(step, offer, prof, offered, sent) { return !sent ? 1 : step === 1 && !offer && prof === 'biz' && !offered ? 'list' : Math.min(step + 1, 5); }
+  function suggest(c) { var l = c.last; return MISS.test(c.note) ? 'miss' : after(l ? l.step : 0, !!(l && l.offer), c.prof, c.offered, !!l); }
 
   // ── Leads (also used by the Calendar follow-up card)
   function rowOf(row) { return ((D.leads && D.leads.rows) || []).filter(function (r) { return r[0] === row; })[0]; }
@@ -175,7 +181,7 @@
     bd.innerHTML = '<div class="hs">' + h(c.about) + (L.length ? '<br>' + L.map(function (u) { return '<b>' + h(nice(u.d) || 'Earlier') + ':</b> ' + h(u.x.slice(0, 220)); }).join('<br>') : '') + '<br><small>Your notes are for reference and are not added to the message.</small></div>' + last +
       (c.last && c.last.today ? '<div class="er">You have already recorded a message to them today.</div>' : '') +
       '<div class="lb">Profile</div><div class="ch">' + PROF.map(function (p) { return '<button type="button" data-p="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="lb">Message · suggested next: ' + h(next === 'miss' ? 'Couldn’t connect' : STEP[next]) + '</div><div class="ch"><button type="button" data-k="list">🏪 Business listing offer</button>' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-k="' + i + '">' + i + '. ' + STEP[i] + '</button>'; }).join('') + '<button type="button" data-k="miss">Couldn’t connect</button><button type="button" data-k="blank">Write my own</button></div>' +
+      '<div class="lb">Message · suggested next: ' + h(serial(next) + nm(next)) + '</div><div class="ch">' + ORDER.map(function (k) { return '<button type="button" data-k="' + k + '">' + serial(k) + nm(k) + '</button>'; }).join('') + '<button type="button" data-k="miss">Couldn’t connect</button><button type="button" data-k="blank">Write my own</button></div>' +
       '<label class="ck"><input type="checkbox" id="lmm_l">Include my referral join link</label>' +
       '<label>Text (edit freely)<textarea id="lmm_t" rows="11" maxlength="1900"></textarea></label>' +
       '<label>WhatsApp number<input id="lmm_m" inputmode="tel" placeholder="Leave blank to choose the chat in WhatsApp"></label>' +
@@ -206,8 +212,8 @@
   }
   function confirmView(c, p) {
     var bd = shell('Message — ' + (c.title || '—'));
-    var n = Math.min(p.step + 1, 5);
-    bd.innerHTML = '<div class="hs"><b>Did you send it in WhatsApp?</b><br>Tap Yes to record it here. The next suggestion will be <b>' + h(STEP[n]) + '</b>.</div>' +
+    var n = after(p.step, p.offer, p.prof, c.offered || p.offer, true);
+    bd.innerHTML = '<div class="hs"><b>Did you send it in WhatsApp?</b><br>Tap Yes to record it here. The next suggestion will be <b>' + h(serial(n) + nm(n)) + '</b>.</div>' +
       '<details><summary>Message' + (p.d ? ' of ' + h(nice(p.d)) : '') + ' — tap to read</summary><div>' + h(p.msg) + '</div></details>' +
       (c.lead ? '<label>Next follow-up date (clear it for no change)<input type="date" id="lmm_d" min="' + iso() + '" value="' + iso(3) + '"></label>' : '') +
       '<div class="er" id="lmm_e"></div><div class="ft"><button type="button" class="go" data-a="yes">✓ Yes, record it</button><button type="button" data-a="again">Open WhatsApp again</button><button type="button" data-a="no">Not sent</button></div>';
@@ -257,7 +263,7 @@
     var p = pend(c.key); if (p && p.msg) return confirmView(c, p);
     edit(c);
   }
-  function label(c) { if (!c) return '✍ Write message'; if (pend(c.key)) return '✍ Sent? Confirm'; var n = suggest(c); return c.last ? '✍ Next message: ' + (n === 'miss' ? 'Couldn’t connect' : STEP[n]) : '✍ Write message'; }
+  function label(c) { if (!c) return '✍ Write message'; if (pend(c.key)) return '✍ Sent? Confirm'; var n = suggest(c); return c.last ? '✍ Next message: ' + serial(n) + nm(n) : '✍ Write message'; }
   function lastLine(c) { return c && c.last ? 'Last sent' + (c.last.date ? ' ' + c.last.date : '') + ' · ' + (c.last.saved ? 'saved IITF message' : c.last.offer ? 'Business listing offer' : STEP[c.last.step] || 'own message') : ''; }
   window.lmiMsg = { lead: function (row, opt) { open(leadCtx(+row, opt)); }, visitor: function (n) { open(iitfCtx(+n)); }, label: function (row) { return label(leadCtx(+row)); } };
 
