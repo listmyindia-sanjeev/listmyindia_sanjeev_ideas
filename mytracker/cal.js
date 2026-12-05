@@ -399,7 +399,7 @@
   };
   window.calLeadPick = function () {
     var v = document.getElementById('cm_l').value; if (!v) return; var r = D.leads.rows.filter(function (x) { return String(x[0]) === v; })[0]; if (!r) return;
-    var name = ldv(r, 'Name').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    var name = window.lmiClean ? lmiClean(ldv(r, 'Name')) : ldv(r, 'Name');
     if (!document.getElementById('cm_t').value) document.getElementById('cm_t').value = 'Meeting — ' + name;
     var row = document.querySelector('#cm_gl .gst'); if (!row) { calGAdd(); row = document.querySelector('#cm_gl .gst'); }
     if (row.querySelector('.gn').value) return;

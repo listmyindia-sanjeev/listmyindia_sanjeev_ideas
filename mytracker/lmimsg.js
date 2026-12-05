@@ -59,13 +59,26 @@
   function iso(n) { var d = new Date(); d.setDate(d.getDate() + (n || 0)); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function nice(s) { var m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)/), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     if (m) return (+m[3]) + ' ' + M[m[2] - 1]; var t = String(s || '').match(/^(\d{1,2})-([A-Za-z]{3})-\d{4}/); return t ? (+t[1]) + ' ' + t[2] : ''; }
-  function name(t) {
-    var w = String(t || '').split(/\s+[-–—|]\s+|\(|\/|,/)[0].trim().split(/\s+/);
-    while (w.length > 1 && (/^(vv|li|lmi|lead|iitf|mr|mrs|ms|dr|shri|smt|ca|adv)\.?$/i.test(w[0]) || w[0].replace(/\./g, '').length < 2)) w.shift();
-    var n = w[0] || ''; return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
+  // clean name: drops saved tags (Li, Vv, LMI Lead, RneB…), codes, college, course, company and city words
+  function lmiClean(s) {
+    var TAG = /^(li|lmi|lead|iitf|v|vv|vj|vb|av|aj|api|f|n|rneb\w*|kdp|h|\d+|[-–—:|]+)$/i;
+    var STOP = /^(\d.*|iit\w*|iim\w*|nit\w*|mba|bba|bca|mca|abm|pgdm|b\.?tech|m\.?tech|b\.?com|university|univ|college|school|institute|vamnicom|lpu|op|o\.p\.?|jindal|amity|symbiosis|christ|sharda|galgotias|bank|hdfc|idfc|icici|sbi|software|electrical|engineer|student|intern|internship|company|mfp|affirm|new)$/i;
+    var PLACE = /^(patna|noida|delhi|ghaziabad|faridabad|hyderabad|hyd|pune|jaipur|mumbai|lucknow|bangalore|muzaffarpur|prayagraj|rajnagar|burari|spj|maamu)$/i;
+    var w = String(s == null ? '' : s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().split(' ');
+    while (w.length > 1 && TAG.test(w[0].replace(/\.$/, ''))) w.shift();
+    w = w.join(' ').split(/\s+[-–—]|[-–—]\s+|\(|\/|,|\||@/)[0].trim().split(' ');
+    for (var i = 1; i < w.length; i++) if (STOP.test(w[i])) { w = w.slice(0, /^(university|univ|college|school|institute)$/i.test(w[i]) ? Math.min(i, 2) : i); break; }
+    while (w.length > 1 && PLACE.test(w[w.length - 1])) w.pop();
+    return w.slice(0, 4).map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(' ').replace(/[\s,;.:]+$/, '').replace(/[\s-]+ji$/i, '');
   }
-  // default greeting: "Hello Manoj Ji," (no name, e.g. "User 1234" or a number → "Hello Ji,")
-  function greet(t) { var n = name(t).replace(/[\s-]+ji$/i, ''); return !n || /^(ji|user|unknown)$|^[+\d]/i.test(n) ? 'Hello Ji,' : 'Hello ' + n + ' Ji,'; }
+  function lmiFirst(s) {      // first name for "Hello <name> Ji,"
+    var w = lmiClean(s).split(' ');
+    while (w.length > 1 && (/^(mr|mrs|ms|dr|shri|smt|ca|adv|capt|prof)\.?$/i.test(w[0]) || w[0].replace(/\./g, '').length < 2)) w.shift();
+    var n = w[0] || ''; return !n || n.length < 2 || /^(ji|user|unknown|guest|home|test|lead|lmi)$|^[+\d]/i.test(n) ? '' : n;
+  }
+  window.lmiClean = lmiClean;
+  // default greeting: "Hello Manoj Ji," (no usable name → "Hello Ji,")
+  function greet(t) { var n = lmiFirst(t); return n ? 'Hello ' + n + ' Ji,' : 'Hello Ji,'; }
   var SENT = /^WhatsApp message(?: \[S(\d) (\w+)(?: (\w+))?\])?: ?([\s\S]*)$/, SYS = /^(Meeting set|Follow-up rescheduled)/i;
   var MISS = /not (picked|answer|reachable|available)|did ?n.?t (pick|answer)|no (answer|response)|could ?n.?t (connect|reach)|busy|driving|switched off|call(ed)? (me )?(back|later)/i;
   // reads the history: last message sent, anything noted after it, and what to send next
