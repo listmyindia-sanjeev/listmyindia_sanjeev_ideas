@@ -620,6 +620,55 @@
   setInterval(function () { if (typeof D !== 'undefined' && D && !document.hidden && Date.now() - SGAT > (SG ? 600000 : 60000)) sgLoad(); sgBadge(); }, 1000);
   // ── LMI-SUGGEST end
 
+  // ── LMI-SEEN start
+  var sncss = document.createElement('style');
+  sncss.textContent = '.sgs{display:block;width:100%;margin:-4px 0 14px;border:1px solid #CBD5E1;background:#F8FAFC;border-radius:8px;padding:10px;font:600 13px Poppins,system-ui,sans-serif;color:#0B1F4B;cursor:pointer}' +
+    '#sgundo{position:fixed;left:12px;right:12px;bottom:86px;max-width:420px;margin:0 auto;z-index:99999;display:flex;align-items:center;gap:12px;background:#0B1F4B;color:#fff;border-radius:10px;padding:12px 14px;font:500 13px Poppins,system-ui,sans-serif;box-shadow:0 6px 20px rgba(11,21,48,.35)}#sgundo span{flex:1}#sgundo button{border:0;background:#FFEB3B;color:#0B1530;border-radius:8px;padding:8px 14px;font:700 13px Poppins,system-ui,sans-serif;cursor:pointer}';
+  document.head.appendChild(sncss);
+  var SNLIST = window.sgList, SNOPEN = window.sgOpen, SNT = 0;
+  function snCross(fn) { var b = document.querySelector('#cld .drh button'); if (!b) return; b.removeAttribute('onclick'); b.onclick = fn; b.setAttribute('aria-label', 'Seen, remove and close'); }
+  function snBtn(cls, text, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.onclick = fn; return b; }
+  function snBar(text, undo) {
+    var old = document.getElementById('sgundo'); if (old) old.remove(); clearTimeout(SNT);
+    var d = document.createElement('div'); d.id = 'sgundo'; var s = document.createElement('span'); s.textContent = text; d.appendChild(s);
+    d.appendChild(snBtn('', 'Undo', function () { d.remove(); undo(); })); document.body.appendChild(d);
+    SNT = setTimeout(function () { d.remove(); }, 8000);
+  }
+  function snReload(tries) { if (SGBUSY && tries > 0) return setTimeout(function () { snReload(tries - 1); }, 1000); sgLoad(function () {}); }
+  function snRemove(list, stay) {
+    if (!list.length) return calClose();
+    var ids = list.map(function (x) { return x.id; }), before = SG.items.slice();
+    SG.items = SG.items.filter(function (y) { return ids.indexOf(y.id) < 0; }); SGCUR = null; sgBadge(); paint();
+    if (stay && SG.items.length) sgList(); else calClose();
+    function back() { SG.items = before; sgBadge(); paint(); }
+    var saved = api('sgSeen', { ids: ids });
+    saved.then(function () { snReload(5); }).catch(function (e) { var u = document.getElementById('sgundo'); if (u) u.remove(); back(); ldToast('Not removed: ' + msg(e), 1); });
+    snBar(ids.length > 1 ? ids.length + ' notifications removed' : 'Notification removed', function () {
+      back(); saved.then(function () { return api('sgSeen', { ids: ids, undo: true }); }).then(function () { snReload(5); }).catch(function (e) { ldToast(msg(e), 1); });
+    });
+  }
+  window.sgList = function () {
+    SNLIST.apply(this, arguments);
+    if (!SG || !SG.items.length) return;
+    var shown = SG.items.slice(), cards = document.querySelectorAll('#cld button.sgi'), foot = document.querySelector('#cld .sgf');
+    [].forEach.call(cards, function (c, i) { if (shown[i]) c.parentNode.insertBefore(snBtn('sgs', '✓ Seen – remove', function () { snRemove([shown[i]], true); }), c.nextSibling); });
+    if (foot) {
+      [].forEach.call(foot.querySelectorAll('button'), function (b) { if (b.textContent === 'Close') b.textContent = 'Keep for later'; });
+      var all = snBtn('cbtn pr', shown.length > 1 ? '✓ Seen all – clear' : '✓ Seen – clear', function () { snRemove(shown, false); });
+      all.style.flexBasis = '100%'; foot.insertBefore(all, foot.firstChild);
+    }
+    snCross(function () { snRemove(shown, false); });
+  };
+  window.sgOpen = function (i) {
+    SNOPEN.apply(this, arguments);
+    var x = SG && SG.items[i]; if (!x) return;
+    [].forEach.call(document.querySelectorAll('#cld .sgf button'), function (b) {
+      if (b.textContent === 'Not needed') { b.textContent = '✓ Seen – remove'; b.removeAttribute('onclick'); b.onclick = function () { snRemove([x], true); }; }
+    });
+    snCross(function () { snRemove([x], false); });
+  };
+  // ── LMI-SEEN end
+
   // ── LMI-AVAIL start (unavailability, working hours, 15-minute gap warnings)
   SRC.x = ['Unavailable', '#9F1239', 'cx']; LAY.x = 1;
   var acss = document.createElement('style');
