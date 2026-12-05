@@ -37,7 +37,7 @@
   var L_OFFER = '1️⃣ *Free Listing (free forever)*\n▸ Put your business on List My India, so people in your area can find you\n\n2️⃣ *Premium Listing: LMI Star*\n🔥 Limited-period offer: *' + STAR_PRICE + '* + ' + STAR_SETUP + ' one-time setup fee (+ GST)\n▸ *Lead capture:* receive enquiries from interested customers\n▸ Add *unlimited product and service categories*, each with a thumbnail image\n▸ ⭐ *Most important:* post *one photo or video (up to 30 seconds) every day* to show your work and build credibility';
   var L_VOUCHER = '🎁 You can also earn Amazon gift vouchers by referring others, with no investment (programme terms apply).';
   function compose(c, o) {      // o = {kind: step number | 'list' | 'miss' | 'blank', prof, link}
-    var p = o.prof, me = P[p], hi = 'Hi ' + (name(c.title) || 'there') + ',\n\n';
+    var p = o.prof, me = P[p], hi = greet(c.title) + '\n\n';
     if (o.kind === 'blank') return hi + SIGN;
     var when = c.last && c.last.date ? ' of ' + c.last.date : '';
     var open = c.replied ? 'Thank you for your time. Further to our last conversation,' : c.last ? 'Following my earlier message' + when + ',' : c.iitf === 'stall' ? 'Thank you for visiting the List My India stall at IITF 2026, Bharat Mandapam.' : c.iitf === 'ref' ? 'Thank you for joining List My India.' : 'Greetings from List My India!';
@@ -64,6 +64,8 @@
     while (w.length > 1 && (/^(vv|li|lmi|lead|iitf|mr|mrs|ms|dr|shri|smt|ca|adv)\.?$/i.test(w[0]) || w[0].replace(/\./g, '').length < 2)) w.shift();
     var n = w[0] || ''; return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
   }
+  // default greeting: "Hello Manoj Ji," (no name, e.g. "User 1234" or a number → "Hello Ji,")
+  function greet(t) { var n = name(t).replace(/[\s-]+ji$/i, ''); return !n || /^(ji|user|unknown)$|^[+\d]/i.test(n) ? 'Hello Ji,' : 'Hello ' + n + ' Ji,'; }
   var SENT = /^WhatsApp message(?: \[S(\d) (\w+)(?: (\w+))?\])?: ?([\s\S]*)$/, SYS = /^(Meeting set|Follow-up rescheduled)/i;
   var MISS = /not (picked|answer|reachable|available)|did ?n.?t (pick|answer)|no (answer|response)|could ?n.?t (connect|reach)|busy|driving|switched off|call(ed)? (me )?(back|later)/i;
   // reads the history: last message sent, anything noted after it, and what to send next
