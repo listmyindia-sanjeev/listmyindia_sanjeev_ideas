@@ -23,25 +23,47 @@
   document.head.appendChild(css);
 
   css.textContent += '.sfstick{position:sticky;z-index:20;background:#F4F6FB;padding:6px 0 8px;margin-bottom:10px!important}.sfstick.stk{box-shadow:0 8px 10px -8px rgba(5,19,45,.45)}';
-  css.textContent += '.sfcol>*:not(:first-child){display:none!important}' +
-    '.sft{cursor:pointer;user-select:none;position:sticky;top:var(--sfh,0px);z-index:15;background:#fff;padding-top:6px;padding-bottom:6px;margin-top:-6px}.sfd .sh.sft{margin-top:0}.sft::before{content:"▾";display:inline-block;width:18px;color:var(--blue);font-size:13px}.sfcol>.sft::before{content:"▸"}' +
+  css.textContent += '.sfpg{margin:0 0 12px}.sfpg .tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;top:var(--sfh,0px);z-index:15;background:#F4F6FB;padding:6px 0 8px}' +
+    '.sfpg .tb button{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 16px;font:600 13.5px Poppins,system-ui,sans-serif;color:var(--navy);cursor:pointer;display:flex;gap:7px;align-items:center}' +
+    '.sfpg .tb button b{background:var(--soft);border-radius:9px;padding:0 8px;font-size:12px}.sfpg .tb button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.sfpg .tb button.on b{background:rgba(255,255,255,.2);color:#fff}' +
+    '.sfpg .tb .ar{margin-left:auto;display:flex;gap:6px}.sfpg .tb .ar button{padding:4px 12px;font-size:16px}' +
+    '.sfpg .stg{perspective:1400px}.sfpg .stg>*{display:none;margin-top:0!important}.sfpg .stg>.pg-on{display:block;backface-visibility:hidden;transform-origin:50% 0}' +
+    '.sfpg .stg>.pg-on.fl-l{animation:sfflipl .5s ease both}.sfpg .stg>.pg-on.fl-r{animation:sfflipr .5s ease both}' +
+    '@keyframes sfflipl{from{transform:rotateY(-70deg);opacity:0}to{transform:none;opacity:1}}@keyframes sfflipr{from{transform:rotateY(70deg);opacity:0}to{transform:none;opacity:1}}' +
     '.sfgap .sfv.pos{color:#15803D}.sfgap .sfv.neg{color:#B91C1C}';
   var OPENST = {}; try { OPENST = JSON.parse(localStorage.getItem('lmiSfOpen') || '{}'); } catch (e) {}
   function saveOpen() { try { localStorage.setItem('lmiSfOpen', JSON.stringify(OPENST)); } catch (e) {} }
-  function deco() {   // the three blocks (Razorpay feed / Customers / All invoices) become toggle cards: tap the title to open or close
-    var v = document.getElementById('view'); if (!v) return;
-    var cards = [['feed', document.getElementById('sfeed')]];
+  var PGK = 'lmiSfPage';
+  function deco() {   // Razorpay feed / Customers / All invoices become 3 pages of one card — flip sideways between them
+    var v = document.getElementById('view'); if (!v || document.getElementById('sfpg')) return;
+    var pages = [['feed', '⚡ Razorpay feed', document.getElementById('sfeed')]];
     Array.prototype.forEach.call(v.children, function (el) {
       var h = el.firstElementChild, t = h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
-      if (/^Customers$/i.test(t)) cards.push(['cust', el]); else if (/^All invoices$/i.test(t)) cards.push(['inv', el]);
+      if (/^Customers$/i.test(t)) pages.push(['cust', '👥 Customers', el]); else if (/^All invoices$/i.test(t)) pages.push(['inv', '🧾 All invoices', el]);
     });
-    cards.forEach(function (x) {
-      var k = x[0], el = x[1]; if (!el || el.getAttribute('data-sft')) return; el.setAttribute('data-sft', 1);
-      if (OPENST[k] === false) el.classList.add('sfcol');
-      el.addEventListener('click', function (e) { var h = el.firstElementChild; if (!h || !h.contains(e.target) || e.target.closest('button,a,input,select')) return;
-        el.classList.toggle('sfcol'); OPENST[k] = !el.classList.contains('sfcol'); saveOpen(); });
-      var h0 = el.firstElementChild; if (h0) h0.classList.add('sft'); if (h0) h0.title = 'Tap to open / close';
-    });
+    if (pages.length < 2 || !pages[0][2]) return;
+    var w = document.createElement('div'); w.id = 'sfpg'; w.className = 'sfpg';
+    w.innerHTML = '<div class="tb">' + pages.map(function (p, i) { return '<button data-i="' + i + '">' + p[1] + ' <b data-c="' + p[0] + '"></b></button>'; }).join('') +
+      '<span class="ar"><button data-d="-1" title="Previous">‹</button><button data-d="1" title="Next">›</button></span></div><div class="stg"></div>';
+    pages[0][2].parentNode.insertBefore(w, pages[0][2]);
+    var stg = w.querySelector('.stg'); pages.forEach(function (p) { stg.appendChild(p[2]); });
+    var cur = 0; try { var s = localStorage.getItem(PGK); pages.forEach(function (p, i) { if (p[0] === s) cur = i; }); } catch (e) {}
+    function show(i, dir) {
+      cur = (i + pages.length) % pages.length;
+      Array.prototype.forEach.call(stg.children, function (el, j) { el.classList.remove('pg-on', 'fl-l', 'fl-r'); if (j === cur) { void el.offsetWidth; el.classList.add('pg-on'); if (dir) el.classList.add(dir > 0 ? 'fl-r' : 'fl-l'); } });
+      Array.prototype.forEach.call(w.querySelectorAll('.tb > button'), function (b, j) { b.classList.toggle('on', j === cur); });
+      try { localStorage.setItem(PGK, pages[cur][0]); } catch (e) {}
+      if (typeof window.pcList === 'function' && pages[cur][0] === 'cust') window.pcList();
+    }
+    w.addEventListener('click', function (e) { var b = e.target.closest('.tb button'); if (!b) return;
+      if (b.dataset.d) show(cur + +b.dataset.d, +b.dataset.d); else { var i = +b.dataset.i; if (i !== cur) show(i, i > cur ? 1 : -1); } });
+    var x0 = null; stg.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    stg.addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 70) show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
+    show(cur, 0); counts();
+  }
+  function counts() {
+    var P = (window.D && D.paid) || {}, n = { feed: F.data ? (F.data.ev || []).length : '', cust: (P.custs || []).length, inv: (P.invs || []).length };
+    Array.prototype.forEach.call(document.querySelectorAll('#sfpg b[data-c]'), function (b) { b.textContent = n[b.dataset.c]; });
   }
   function gapTile() {   // 5th summary box: how far apart the three blocks are (Razorpay subscriptions vs Zoho customers vs invoices)
     var g = document.querySelector('#view > .grid'); if (!g || !F.data || g.children.length < 2) return;
@@ -114,10 +136,10 @@
   }
   function head() {
     var live = F.at && !F.err;
-    return '<div class="sh sft"><span class="dot' + (live ? '' : ' off') + '"></span><b>Live Razorpay feed</b><button class="rf" onclick="sfLoad(1)" title="Refresh now">↻</button>' +
+    return '<div class="sh"><span class="dot' + (live ? '' : ' off') + '"></span><b>Live Razorpay feed</b><button class="rf" onclick="sfLoad(1)" title="Refresh now">↻</button>' +
       '<span class="sm">' + (F.data ? (F.data.total + ' subscriptions · ') : '') + (F.at ? 'checked ' + new Date(F.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · auto 60 s' : '') + (F.err && F.data ? ' · ⚠ retrying' : '') + '</span></div>';
   }
-  function draw() { var el = document.getElementById('sfeed'); if (el) el.innerHTML = head() + body(); gapTile(); }
+  function draw() { var el = document.getElementById('sfeed'); if (el) el.innerHTML = head() + body(); gapTile(); counts(); }
   window.sfSet = function (k) { F.st = k; draw(); };
   window.sfLoad = function (force) {
     if (F.busy || typeof LMI_API === 'undefined') return; F.busy = true;
