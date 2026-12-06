@@ -140,6 +140,8 @@
     };
     window.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
   }
+  // Razorpay plans (amount charged to the customer, GST included): ₹116.82 = ₹99 + 18% GST; ₹99 = GST-inclusive
+  var PLANS = { plan_Tz8vFh1hRhWuFu: ['LMI - Star (monthly)', 116.82], plan_TY0OrQMMJYNqkA: ['LMI - Star (monthly)', 99] };
   var F = { st: '', data: null, err: '', at: 0, busy: false };
   var LAB = { created: 'New', authenticated: 'Authenticated', active: 'Active', pending: 'Payment pending', halted: 'Halted', paused: 'Paused', resumed: 'Resumed', cancelled: 'Cancelled', completed: 'Completed', expired: 'Expired' };
   function cls(s) { return /cancel|halt|expir/.test(s) ? 'r' : /paus|pend/.test(s) ? 'a' : /complet/.test(s) ? 'n' : /activ|authen|creat|resum/.test(s) ? 'g' : 'n'; }
@@ -193,7 +195,8 @@
     if (F.busy || typeof LMI_API === 'undefined') return; F.busy = true;
     fetch(LMI_API + '?api=subFeed&tok=' + encodeURIComponent(TOK || ''), { credentials: 'omit', redirect: 'follow' })
       .then(function (r) { return r.json(); })
-      .then(function (o) { if (!o.ok) throw new Error(o.error || 'error'); F.data = JSON.parse(o.r); F.err = ''; F.at = Date.now(); })
+      .then(function (o) { if (!o.ok) throw new Error(o.error || 'error'); F.data = JSON.parse(o.r); F.err = ''; F.at = Date.now();
+        (F.data.ev || []).forEach(function (e) { var p = PLANS[e.plan]; if (p) { e.plan = p[0]; if (!e.amt) e.amt = p[1]; } }); })
       .catch(function (e) { F.err = String((e && e.message) || 'Network problem'); })
       .then(function () { F.busy = false; draw(); });
   };
