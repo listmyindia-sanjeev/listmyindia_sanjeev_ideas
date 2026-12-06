@@ -23,6 +23,38 @@
   document.head.appendChild(css);
 
   css.textContent += '.sfstick{position:sticky;z-index:20;background:#F4F6FB;padding:6px 0 8px;margin-bottom:10px!important}.sfstick.stk{box-shadow:0 8px 10px -8px rgba(5,19,45,.45)}';
+  css.textContent += '.sfcol>*:not(:first-child){display:none!important}' +
+    '.sft{cursor:pointer;user-select:none;position:sticky;top:var(--sfh,0px);z-index:15;background:#fff;padding-top:6px;padding-bottom:6px;margin-top:-6px}.sfd .sh.sft{margin-top:0}.sft::before{content:"▾";display:inline-block;width:18px;color:var(--blue);font-size:13px}.sfcol>.sft::before{content:"▸"}' +
+    '.sfgap .sfv.pos{color:#15803D}.sfgap .sfv.neg{color:#B91C1C}';
+  var OPENST = {}; try { OPENST = JSON.parse(localStorage.getItem('lmiSfOpen') || '{}'); } catch (e) {}
+  function saveOpen() { try { localStorage.setItem('lmiSfOpen', JSON.stringify(OPENST)); } catch (e) {} }
+  function deco() {   // the three blocks (Razorpay feed / Customers / All invoices) become toggle cards: tap the title to open or close
+    var v = document.getElementById('view'); if (!v) return;
+    var cards = [['feed', document.getElementById('sfeed')]];
+    Array.prototype.forEach.call(v.children, function (el) {
+      var h = el.firstElementChild, t = h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
+      if (/^Customers$/i.test(t)) cards.push(['cust', el]); else if (/^All invoices$/i.test(t)) cards.push(['inv', el]);
+    });
+    cards.forEach(function (x) {
+      var k = x[0], el = x[1]; if (!el || el.getAttribute('data-sft')) return; el.setAttribute('data-sft', 1);
+      if (OPENST[k] === false) el.classList.add('sfcol');
+      el.addEventListener('click', function (e) { var h = el.firstElementChild; if (!h || !h.contains(e.target) || e.target.closest('button,a,input,select')) return;
+        el.classList.toggle('sfcol'); OPENST[k] = !el.classList.contains('sfcol'); saveOpen(); });
+      var h0 = el.firstElementChild; if (h0) h0.classList.add('sft'); if (h0) h0.title = 'Tap to open / close';
+    });
+  }
+  function gapTile() {   // 5th summary box: how far apart the three blocks are (Razorpay subscriptions vs Zoho customers vs invoices)
+    var g = document.querySelector('#view > .grid'); if (!g || !F.data || g.children.length < 2) return;
+    var t = g.querySelector('.sfgap');
+    if (!t) { t = g.children[1].cloneNode(true); t.classList.remove('alert', 'hero'); t.classList.add('sfgap'); t.removeAttribute('onclick'); t.style.cursor = 'default'; g.appendChild(t); }
+    var leaves = []; Array.prototype.forEach.call(t.querySelectorAll('*'), function (e) { if (!e.children.length) leaves.push(e); });
+    var P = (window.D && D.paid) || {}, act = (F.data.counts || {}).active || 0, cu = (P.custs || []).length, iv = (P.invs || []).length, d = act - cu;
+    if (leaves.length >= 3) {
+      leaves[0].textContent = 'Razorpay vs Zoho gap'; leaves[1].textContent = (d > 0 ? '+' : '') + d; leaves[1].className += ' sfv ' + (d === 0 ? 'pos' : 'neg');
+      leaves[2].textContent = act + ' active subs · ' + cu + ' customers · ' + iv + ' invoices';
+    }
+    t.title = d === 0 ? 'Active Razorpay subscriptions = paid customers in Zoho' : (d > 0 ? d + ' active subscription(s) more than paid customers in Zoho Books' : -d + ' paid customer(s) more than active subscriptions');
+  }
   function barBottom() {   // bottom edge of the page's sticky/fixed tab bar (found from the "Paid Customers" tab button)
     var el = null; Array.prototype.forEach.call(document.querySelectorAll('button,a,div,span'), function (x) {
       if (!el && x.children.length === 0 && /^\s*Paid Customers\s*$/.test(x.textContent) && !x.closest('#view')) el = x; });
@@ -38,6 +70,7 @@
       if (!document.body.contains(g)) { window.removeEventListener('scroll', upd); return; }
       var wide = window.innerWidth >= 760, t = wide ? barBottom() : 0;
       g.style.position = wide ? 'sticky' : 'static'; g.style.top = t + 'px';
+      document.documentElement.style.setProperty('--sfh', (wide ? Math.round(t + g.offsetHeight) : 0) + 'px');
       g.classList.toggle('stk', wide && window.scrollY > 40 && Math.abs(g.getBoundingClientRect().top - t) < 2);
     };
     window.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
@@ -81,10 +114,10 @@
   }
   function head() {
     var live = F.at && !F.err;
-    return '<div class="sh"><span class="dot' + (live ? '' : ' off') + '"></span><b>Live Razorpay feed</b><button class="rf" onclick="sfLoad(1)" title="Refresh now">↻</button>' +
+    return '<div class="sh sft"><span class="dot' + (live ? '' : ' off') + '"></span><b>Live Razorpay feed</b><button class="rf" onclick="sfLoad(1)" title="Refresh now">↻</button>' +
       '<span class="sm">' + (F.data ? (F.data.total + ' subscriptions · ') : '') + (F.at ? 'checked ' + new Date(F.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · auto 60 s' : '') + (F.err && F.data ? ' · ⚠ retrying' : '') + '</span></div>';
   }
-  function draw() { var el = document.getElementById('sfeed'); if (el) el.innerHTML = head() + body(); }
+  function draw() { var el = document.getElementById('sfeed'); if (el) el.innerHTML = head() + body(); gapTile(); }
   window.sfSet = function (k) { F.st = k; draw(); };
   window.sfLoad = function (force) {
     if (F.busy || typeof LMI_API === 'undefined') return; F.busy = true;
@@ -97,7 +130,7 @@
   var _v = window.vPaid;
   window.vPaid = function () {
     var h = _v.apply(this, arguments);
-    setTimeout(function () { pin(); draw(); if (!F.data || Date.now() - F.at > 20000) sfLoad(); }, 0);
+    setTimeout(function () { pin(); deco(); draw(); if (!F.data || Date.now() - F.at > 20000) sfLoad(); }, 0);
     return '<div id="sfeed" class="sfd">' + head() + body() + '</div>' + h;
   };
   setInterval(function () { if (TAB === 'paid' && !document.hidden && document.getElementById('sfeed')) sfLoad(); }, 60000);
