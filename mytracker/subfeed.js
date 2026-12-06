@@ -34,10 +34,15 @@
     var g = document.querySelector('#view > .grid'), f = document.getElementById('sfeed');
     if (!g || !f || g.classList.contains('sfstick')) return;
     f.parentNode.insertBefore(g, f); g.classList.add('sfstick');
+    var last = window.scrollY, down = false;   // scrolling down: the boxes scroll away (max room for the lists); scrolling up: they slide back in under the tab bar
     var upd = function () {
       if (!document.body.contains(g)) { window.removeEventListener('scroll', upd); return; }
-      var t = window.innerWidth >= 760 ? barBottom() : 0; g.style.position = window.innerWidth >= 760 ? 'sticky' : 'static'; g.style.top = t + 'px';
-      g.classList.toggle('stk', window.innerWidth >= 760 && Math.abs(g.getBoundingClientRect().top - t) < 2 && window.scrollY > 40);
+      var y = window.scrollY, wide = window.innerWidth >= 760;
+      if (y > last + 4) down = true; else if (y < last - 4) down = false;
+      last = y;
+      var t = wide ? barBottom() : 0, pinned = wide && !down && y > 40;
+      g.style.position = pinned ? 'sticky' : 'static'; g.style.top = t + 'px';
+      g.classList.toggle('stk', pinned && Math.abs(g.getBoundingClientRect().top - t) < 2);
     };
     window.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
   }
