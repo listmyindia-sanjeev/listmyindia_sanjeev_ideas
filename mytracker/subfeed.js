@@ -103,6 +103,15 @@
     t.innerHTML = '<div class="l">Monthly active subs · incl. GST</div><div class="v">' + inr(m.inc, 1) + '</div><div class="s">ex-GST ' + inr(m.ex, 1) + '<br>net of franchise ' + inr(m.net, 1) + (m.np ? '<br><span style="color:#B91C1C">⚠ ' + m.np + ' sub(s) without price</span>' : '') + '</div>';
     t.title = m.n + ' active Razorpay subscriptions. Razorpay amount taken as GST-inclusive (18%). Franchise share = tier % of the ex-GST amount for the customer\'s PIN (Franchises scorecard)' + (m.nm ? '; ' + m.nm + ' sub(s) without a PIN / not in Zoho counted at 0% share' : '') + '. TDS not deducted. Click to see the active subscriptions.';
   }
+  function heroTile() {   // first box: total customers, split into active-with-subscription / stopped
+    var g = document.querySelector('#view > .grid'); if (!g || !F.data) return; var t = g.children[0]; if (!t || t.classList.contains('sfmrr')) return;
+    var sEl = t.querySelector('.s'); if (!sEl) return;
+    var P = (window.D && D.paid) || {}, C = P.custs || [], act = {};
+    ((F.data && F.data.ev) || []).forEach(function (e) { if (e.st === 'active') { var k = cust(e); if (k) act[k.id] = 1; } });
+    var na = Object.keys(act).length, ns = C.filter(function (c) { return /paus|cancel|halt|expir|complet/i.test(c.sub || ''); }).length;
+    sEl.innerHTML = '<b>' + na + '</b> active with subscription<br><b>' + ns + '</b> paused / cancelled<br>' + (P.invs || []).length + ' invoices in Zoho Books';
+    t.title = 'Total paid customers in Zoho Books. Active = has a live Razorpay subscription; paused / cancelled = subscription stopped; the rest have no subscription on record.';
+  }
   function gapTile() {   // 5th summary box: how far apart the three blocks are (Razorpay subscriptions vs Zoho customers vs invoices)
     var g = document.querySelector('#view > .grid'); if (!g || !F.data || g.children.length < 2) return;
     var t = g.querySelector('.sfgap');
@@ -189,7 +198,7 @@
   function draw() { var el = document.getElementById('sfeed'); if (el) { el.innerHTML = head() + body();
       var sh = el.querySelector('.sh'), fl = el.querySelector('.fl');
       if (sh && fl) { var d = document.createElement('div'); d.className = 'hd'; el.insertBefore(d, sh); d.appendChild(sh); d.appendChild(fl); } }
-    gapTile(); mrrTile(); counts(); }
+    gapTile(); mrrTile(); heroTile(); counts(); }
   window.sfSet = function (k) { F.st = k; draw(); };
   window.sfLoad = function (force) {
     if (F.busy || typeof LMI_API === 'undefined') return; F.busy = true;
