@@ -90,9 +90,9 @@
     var v = r ? Number(r[i]) : 0; if (isNaN(v)) return 0; return v > 1 ? v / 100 : v;
   }
   function mrr() {
-    var inc = 0, fr = 0, nm = 0, ev = ((F.data && F.data.ev) || []).filter(function (e) { return e.st === 'active'; });
-    ev.forEach(function (e) { var a = Number(e.amt) || 0, k = cust(e), pin = k ? String(k.pins || '').split(/,\s*/)[0] : '', x = a / 1.18; inc += a; fr += x * (pin ? shareOf(pin) : 0); if (!pin) nm++; });
-    var ex = inc / 1.18; return { n: ev.length, inc: inc, ex: ex, fr: fr, net: ex - fr, nm: nm };
+    var inc = 0, fr = 0, nm = 0, np = 0, ev = ((F.data && F.data.ev) || []).filter(function (e) { return e.st === 'active'; });
+    ev.forEach(function (e) { var a = Number(e.amt) || 0; if (!a) np++; var k = cust(e), pin = k ? String(k.pins || '').split(/,\s*/)[0] : '', x = a / 1.18; inc += a; fr += x * (pin ? shareOf(pin) : 0); if (!pin) nm++; });
+    var ex = inc / 1.18; return { n: ev.length, inc: inc, ex: ex, fr: fr, net: ex - fr, nm: nm, np: np };
   }
   window.sfGoFeed = function (st) { F.st = st || ''; draw(); var b = document.querySelector('#sfpg .tb button[data-i="2"]'); if (b) b.click(); window.scrollTo(0, 0); };
   function mrrTile() {
@@ -100,20 +100,21 @@
     var t = g.querySelector('.sfmrr');
     if (!t) { t = document.createElement('div'); t.className = 'tile sfmrr'; t.style.cursor = 'pointer'; t.addEventListener('click', function () { window.sfGoFeed('active'); }); g.appendChild(t); }
     var m = mrr();
-    t.innerHTML = '<div class="l">Monthly active subs · incl. GST</div><div class="v">' + inr(m.inc, 1) + '</div><div class="s">ex-GST ' + inr(m.ex, 1) + '<br>net of franchise ' + inr(m.net, 1) + '</div>';
+    t.innerHTML = '<div class="l">Monthly active subs · incl. GST</div><div class="v">' + inr(m.inc, 1) + '</div><div class="s">ex-GST ' + inr(m.ex, 1) + '<br>net of franchise ' + inr(m.net, 1) + (m.np ? '<br><span style="color:#B91C1C">⚠ ' + m.np + ' sub(s) without price</span>' : '') + '</div>';
     t.title = m.n + ' active Razorpay subscriptions. Razorpay amount taken as GST-inclusive (18%). Franchise share = tier % of the ex-GST amount for the customer\'s PIN (Franchises scorecard)' + (m.nm ? '; ' + m.nm + ' sub(s) without a PIN / not in Zoho counted at 0% share' : '') + '. TDS not deducted. Click to see the active subscriptions.';
   }
   function gapTile() {   // 5th summary box: how far apart the three blocks are (Razorpay subscriptions vs Zoho customers vs invoices)
     var g = document.querySelector('#view > .grid'); if (!g || !F.data || g.children.length < 2) return;
     var t = g.querySelector('.sfgap');
-    if (!t) { t = g.children[1].cloneNode(true); t.classList.remove('alert', 'hero'); t.classList.add('sfgap'); t.removeAttribute('onclick'); t.style.cursor = 'pointer'; t.addEventListener('click', function () { var Pp = (window.D && D.paid) || {}, dd = ((F.data && F.data.counts) || {}).active - (Pp.custs || []).length; if (dd > 0) window.sfGoFeed('gap'); else { var b = document.querySelector('#sfpg .tb button[data-i="0"]'); if (b) b.click(); window.scrollTo(0, 0); } }); g.appendChild(t); }
+    if (!t) { t = g.children[1].cloneNode(true); t.classList.remove('alert', 'hero'); t.classList.add('sfgap'); t.removeAttribute('onclick'); t.style.cursor = 'pointer'; t.addEventListener('click', function () { if (Object.keys(gapReasons()).length) window.sfGoFeed('gap'); else { var b = document.querySelector('#sfpg .tb button[data-i="0"]'); if (b) b.click(); window.scrollTo(0, 0); } }); g.appendChild(t); }
     var leaves = []; Array.prototype.forEach.call(t.querySelectorAll('*'), function (e) { if (!e.children.length) leaves.push(e); });
-    var P = (window.D && D.paid) || {}, act = (F.data.counts || {}).active || 0, cu = (P.custs || []).length, iv = (P.invs || []).length, d = act - cu;
+    var P = (window.D && D.paid) || {}, act = ((F.data.ev || []).filter(function (e) { return e.st === 'active'; })).length, cu = (P.custs || []).length, iv = (P.invs || []).length, d = act - cu;
     if (leaves.length >= 3) {
-      leaves[0].textContent = 'Razorpay vs Zoho gap'; leaves[1].textContent = (d > 0 ? '+' : '') + d; leaves[1].className += ' sfv ' + (d === 0 ? 'pos' : 'neg');
-      leaves[2].textContent = act + ' active subs · ' + cu + ' customers · ' + iv + ' invoices';
+      var gr = gapReasons(), ng = Object.keys(gr).length, canc = (P.custs || []).filter(function (c) { return /paus|cancel|halt|expir|complet/i.test(c.sub || ''); }).length;
+      leaves[0].textContent = 'Active subs not in Zoho'; leaves[1].textContent = ng; leaves[1].className += ' sfv ' + (ng === 0 ? 'pos' : 'neg');
+      leaves[2].textContent = act + ' active in Razorpay · ' + (cu - canc) + ' active customers in Zoho' + (canc ? ' (+' + canc + ' cancelled)' : '');
     }
-    t.title = d === 0 ? 'Active Razorpay subscriptions = paid customers in Zoho' : (d > 0 ? d + ' active subscription(s) more than paid customers in Zoho Books — click to see which' : -d + ' paid customer(s) more than active subscriptions');
+    t.title = 'Active Razorpay subscriptions that have no matching customer in Zoho Books (or a 2nd active sub for the same customer) — likely need a customer + invoice in Zoho. Click to see which.';
   }
   function barBottom() {   // bottom edge of the page's sticky/fixed tab bar (found from the "Paid Customers" tab button)
     var el = null; Array.prototype.forEach.call(document.querySelectorAll('button,a,div,span'), function (x) {
