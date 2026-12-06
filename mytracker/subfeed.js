@@ -79,17 +79,43 @@
     var P = (window.D && D.paid) || {}, n = { feed: F.data ? (F.data.ev || []).length : '', cust: (P.custs || []).length, inv: (P.invs || []).length };
     Array.prototype.forEach.call(document.querySelectorAll('#sfpg b[data-c]'), function (b) { b.textContent = n[b.dataset.c]; });
   }
+  function gapReasons() {   // active subscriptions that explain the Razorpay-vs-Zoho gap: no Zoho customer, or a 2nd active sub for the same customer
+    var out = {}, seen = {};
+    ((F.data && F.data.ev) || []).filter(function (e) { return e.st === 'active'; }).forEach(function (e) {
+      var k = cust(e); if (!k) { out[e.id] = 'nz'; return; }
+      if (seen[k.id]) out[e.id] = 'dup'; else seen[k.id] = 1; });
+    return out;
+  }
+  function shareOf(pin) {   // franchise revenue-share % for a PIN, from the Franchises scorecard (D.score, 'Share %')
+    var sc = window.D && D.score; if (!sc || !sc.head) return 0; var i = sc.head.indexOf('Share %'), r = null; if (i < 0) return 0;
+    (sc.rows || []).forEach(function (x) { if (!r && x.some(function (c) { return String(c).trim() === pin; })) r = x; });
+    var v = r ? Number(r[i]) : 0; if (isNaN(v)) return 0; return v > 1 ? v / 100 : v;
+  }
+  function mrr() {
+    var inc = 0, fr = 0, nm = 0, ev = ((F.data && F.data.ev) || []).filter(function (e) { return e.st === 'active'; });
+    ev.forEach(function (e) { var a = Number(e.amt) || 0, k = cust(e), pin = k ? String(k.pins || '').split(/,\s*/)[0] : '', x = a / 1.18; inc += a; fr += x * (pin ? shareOf(pin) : 0); if (!pin) nm++; });
+    var ex = inc / 1.18; return { n: ev.length, inc: inc, ex: ex, fr: fr, net: ex - fr, nm: nm };
+  }
+  window.sfGoFeed = function (st) { F.st = st || ''; draw(); var b = document.querySelector('#sfpg .tb button[data-i="2"]'); if (b) b.click(); window.scrollTo(0, 0); };
+  function mrrTile() {
+    var g = document.querySelector('#view > .grid'); if (!g || !F.data) return;
+    var t = g.querySelector('.sfmrr');
+    if (!t) { t = document.createElement('div'); t.className = 'tile sfmrr'; t.style.cursor = 'pointer'; t.addEventListener('click', function () { window.sfGoFeed('active'); }); g.appendChild(t); }
+    var m = mrr();
+    t.innerHTML = '<div class="l">Monthly active subs · incl. GST</div><div class="v">' + inr(m.inc, 1) + '</div><div class="s">ex-GST ' + inr(m.ex, 1) + '<br>net of franchise ' + inr(m.net, 1) + '</div>';
+    t.title = m.n + ' active Razorpay subscriptions. Razorpay amount taken as GST-inclusive (18%). Franchise share = tier % of the ex-GST amount for the customer\'s PIN (Franchises scorecard)' + (m.nm ? '; ' + m.nm + ' sub(s) without a PIN / not in Zoho counted at 0% share' : '') + '. TDS not deducted. Click to see the active subscriptions.';
+  }
   function gapTile() {   // 5th summary box: how far apart the three blocks are (Razorpay subscriptions vs Zoho customers vs invoices)
     var g = document.querySelector('#view > .grid'); if (!g || !F.data || g.children.length < 2) return;
     var t = g.querySelector('.sfgap');
-    if (!t) { t = g.children[1].cloneNode(true); t.classList.remove('alert', 'hero'); t.classList.add('sfgap'); t.removeAttribute('onclick'); t.style.cursor = 'default'; g.appendChild(t); }
+    if (!t) { t = g.children[1].cloneNode(true); t.classList.remove('alert', 'hero'); t.classList.add('sfgap'); t.removeAttribute('onclick'); t.style.cursor = 'pointer'; t.addEventListener('click', function () { var Pp = (window.D && D.paid) || {}, dd = ((F.data && F.data.counts) || {}).active - (Pp.custs || []).length; if (dd > 0) window.sfGoFeed('gap'); else { var b = document.querySelector('#sfpg .tb button[data-i="0"]'); if (b) b.click(); window.scrollTo(0, 0); } }); g.appendChild(t); }
     var leaves = []; Array.prototype.forEach.call(t.querySelectorAll('*'), function (e) { if (!e.children.length) leaves.push(e); });
     var P = (window.D && D.paid) || {}, act = (F.data.counts || {}).active || 0, cu = (P.custs || []).length, iv = (P.invs || []).length, d = act - cu;
     if (leaves.length >= 3) {
       leaves[0].textContent = 'Razorpay vs Zoho gap'; leaves[1].textContent = (d > 0 ? '+' : '') + d; leaves[1].className += ' sfv ' + (d === 0 ? 'pos' : 'neg');
       leaves[2].textContent = act + ' active subs · ' + cu + ' customers · ' + iv + ' invoices';
     }
-    t.title = d === 0 ? 'Active Razorpay subscriptions = paid customers in Zoho' : (d > 0 ? d + ' active subscription(s) more than paid customers in Zoho Books' : -d + ' paid customer(s) more than active subscriptions');
+    t.title = d === 0 ? 'Active Razorpay subscriptions = paid customers in Zoho' : (d > 0 ? d + ' active subscription(s) more than paid customers in Zoho Books — click to see which' : -d + ' paid customer(s) more than active subscriptions');
   }
   function barBottom() {   // bottom edge of the page's sticky/fixed tab bar (found from the "Paid Customers" tab button)
     var el = null; Array.prototype.forEach.call(document.querySelectorAll('button,a,div,span'), function (x) {
@@ -135,19 +161,21 @@
   function body() {
     if (F.err && !F.data) return '<div class="note">Could not load the feed: ' + esc(F.err) + '</div>';
     if (!F.data) return '<div class="note">Loading…</div>';
-    var all = F.data.ev || [], n = { '': all.length, active: 0, paused: 0, cancelled: 0 };
+    var all = F.data.ev || [], n = { '': all.length, active: 0, paused: 0, cancelled: 0, gap: 0 }, GR = gapReasons();
     all.forEach(function (e) { n[grp(e.st)]++; });
-    var list = all.filter(function (e) { return !F.st || grp(e.st) === F.st; });
+    n.gap = Object.keys(GR).length;
+    var list = all.filter(function (e) { return F.st === 'gap' ? !!GR[e.id] : (!F.st || grp(e.st) === F.st); });
     var b = function (k, l) { return '<button class="' + (F.st === k ? 'on' : '') + '" onclick="sfSet(\'' + k + '\')">' + l + ' ' + n[k] + '</button>'; };
-    var h = '<div class="fl">' + b('', 'All') + b('active', '✓ New / active') + b('paused', '⏸ Paused') + b('cancelled', '✕ Cancelled / halted') + '</div><div class="ls">';
+    var h = '<div class="fl">' + b('', 'All') + b('active', '✓ New / active') + b('paused', '⏸ Paused') + b('cancelled', '✕ Cancelled / halted') + (n.gap ? b('gap', '⚠ Not matching Zoho') : '') + '</div><div class="ls">';
     if (!list.length) h += '<div class="note">No events yet.</div>';
     list.slice(0, 80).forEach(function (e) {
       var k = cust(e), u = k ? k.url : zurl(e.zid), nmt = (k && k.name) || (e.name && !/^sub_/.test(e.name) ? e.name : '') || e.em || e.id,
         nm = u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(nmt) + ' ↗</a>' : '<b>' + esc(nmt) + '</b>',
         mo = e.mo || (k && k.mobile) || '', em = e.em || (k && k.email) || '',
         ct = [tel(mo), em && nmt !== em ? '<a href="mailto:' + esc(em) + '">✉️ ' + esc(em) + '</a>' : ''].filter(String).join(' · ');
+      var why = F.st === 'gap' && GR[e.id] ? '<small style="color:#B91C1C">⚠ ' + (GR[e.id] === 'nz' ? 'No matching customer in Zoho Books (match by e-mail / mobile failed)' : 'Second active subscription for a customer who already has one') + '</small>' : '';
       h += '<div class="it"><span class="bd ' + cls(e.st) + '">' + esc(LAB[e.st] || e.st) + '</span><div class="tx">' + nm +
-        (ct ? '<small>' + ct + '</small>' : '') + '<small>' + esc(e.plan || 'Subscription') + (e.amt ? ' · ' + inr(e.amt, 1) : '') + (e.next && /^(active|authenticated|created|pending|paused|resumed)$/.test(e.st) ? ' · next ' + esc(dt(e.next, 1)) : '') + '</small></div>' +
+        (ct ? '<small>' + ct + '</small>' : '') + why + '<small>' + esc(e.plan || 'Subscription') + (e.amt ? ' · ' + inr(e.amt, 1) : '') + (e.next && /^(active|authenticated|created|pending|paused|resumed)$/.test(e.st) ? ' · next ' + esc(dt(e.next, 1)) : '') + '</small></div>' +
         '<div class="tm">' + esc(ago(e.ts, F.data.now)) + '<br>' + esc(stamp(e.ts)) + '</div></div>';
     });
     return h + '</div>';
@@ -160,7 +188,7 @@
   function draw() { var el = document.getElementById('sfeed'); if (el) { el.innerHTML = head() + body();
       var sh = el.querySelector('.sh'), fl = el.querySelector('.fl');
       if (sh && fl) { var d = document.createElement('div'); d.className = 'hd'; el.insertBefore(d, sh); d.appendChild(sh); d.appendChild(fl); } }
-    gapTile(); counts(); }
+    gapTile(); mrrTile(); counts(); }
   window.sfSet = function (k) { F.st = k; draw(); };
   window.sfLoad = function (force) {
     if (F.busy || typeof LMI_API === 'undefined') return; F.busy = true;
