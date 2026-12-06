@@ -96,9 +96,10 @@
   }
   window.sfGoFeed = function (st) { F.st = st || ''; draw(); var b = document.querySelector('#sfpg .tb button[data-i="2"]'); if (b) b.click(); window.scrollTo(0, 0); };
   function mrrTile() {
-    if (TAB !== 'paid' || !document.getElementById('sfeed')) return; var g = document.querySelector('#view > .grid'); if (!g || !F.data) return;
+    if (TAB !== 'paid' || !document.getElementById('sfeed')) return; var g = document.querySelector('#view > .grid'); if (!g) return;
     var t = g.querySelector('.sfmrr');
     if (!t) { t = document.createElement('div'); t.className = 'tile sfmrr'; t.style.cursor = 'pointer'; t.addEventListener('click', function () { window.sfGoFeed('active'); }); g.appendChild(t); }
+    if (!F.data) { t.innerHTML = '<div class="l">Monthly active subs · incl. GST</div><div class="v">…</div><div class="s">loading Razorpay…</div>'; return; }
     var m = mrr();
     t.innerHTML = '<div class="l">Monthly active subs · incl. GST</div><div class="v">' + inr(m.inc, 1) + '</div><div class="s">ex-GST ' + inr(m.ex, 1) + '<br>net of franchise ' + inr(m.net, 1) + (m.np ? '<br><span style="color:#B91C1C">⚠ ' + m.np + ' sub(s) without price</span>' : '') + '</div>';
     t.title = m.n + ' active Razorpay subscriptions. Razorpay amount taken as GST-inclusive (18%). Franchise share = tier % of the ex-GST amount for the customer\'s PIN (Franchises scorecard)' + (m.nm ? '; ' + m.nm + ' sub(s) without a PIN / not in Zoho counted at 0% share' : '') + '. TDS not deducted. Click to see the active subscriptions.';
@@ -113,10 +114,11 @@
     t.title = 'Total paid customers in Zoho Books. Active = has a live Razorpay subscription; paused / cancelled = subscription stopped; the rest have no subscription on record.';
   }
   function gapTile() {   // 5th summary box: how far apart the three blocks are (Razorpay subscriptions vs Zoho customers vs invoices)
-    if (TAB !== 'paid' || !document.getElementById('sfeed')) return; var g = document.querySelector('#view > .grid'); if (!g || !F.data || g.children.length < 2) return;
+    if (TAB !== 'paid' || !document.getElementById('sfeed')) return; var g = document.querySelector('#view > .grid'); if (!g || g.children.length < 2) return;
     var t = g.querySelector('.sfgap');
     if (!t) { t = g.children[1].cloneNode(true); t.classList.remove('alert', 'hero'); t.classList.add('sfgap'); t.removeAttribute('onclick'); t.style.cursor = 'pointer'; t.addEventListener('click', function () { if (Object.keys(gapReasons()).length) window.sfGoFeed('gap'); else { var b = document.querySelector('#sfpg .tb button[data-i="0"]'); if (b) b.click(); window.scrollTo(0, 0); } }); g.appendChild(t); }
     var leaves = []; Array.prototype.forEach.call(t.querySelectorAll('*'), function (e) { if (!e.children.length) leaves.push(e); });
+    if (!F.data) { if (leaves.length >= 3) { leaves[0].textContent = 'Active subs not in Zoho'; leaves[1].textContent = '…'; leaves[2].textContent = 'loading Razorpay…'; } return; }
     var P = (window.D && D.paid) || {}, act = ((F.data.ev || []).filter(function (e) { return e.st === 'active'; })).length, cu = (P.custs || []).length, iv = (P.invs || []).length, d = act - cu;
     if (leaves.length >= 3) {
       var gr = gapReasons(), ng = Object.keys(gr).length, canc = (P.custs || []).filter(function (c) { return /paus|cancel|halt|expir|complet/i.test(c.sub || ''); }).length;
@@ -152,6 +154,7 @@
   // Razorpay plans (amount charged to the customer, GST included): ₹116.82 = ₹99 + 18% GST; ₹99 = GST-inclusive
   var PLANS = { plan_Tz8vFh1hRhWuFu: ['LMI - Star (monthly)', 116.82], plan_TY0OrQMMJYNqkA: ['LMI - Star (monthly)', 99] };
   var F = { st: '', data: null, err: '', at: 0, busy: false };
+  try { var _c = JSON.parse(localStorage.getItem('lmiSfCache') || 'null'); if (_c && _c.ev) F.data = _c; } catch (e) {}   // last known feed: boxes show instantly, fresh data replaces it
   var LAB = { created: 'New', authenticated: 'Authenticated', active: 'Active', pending: 'Payment pending', halted: 'Halted', paused: 'Paused', resumed: 'Resumed', cancelled: 'Cancelled', completed: 'Completed', expired: 'Expired' };
   function cls(s) { return /cancel|halt|expir/.test(s) ? 'r' : /paus|pend/.test(s) ? 'a' : /complet/.test(s) ? 'n' : /activ|authen|creat|resum/.test(s) ? 'g' : 'n'; }
   function grp(s) { return /cancel|halt|expir|complet/.test(s) ? 'cancelled' : /paus|pend/.test(s) ? 'paused' : 'active'; }
@@ -205,7 +208,8 @@
     fetch(LMI_API + '?api=subFeed&tok=' + encodeURIComponent(TOK || ''), { credentials: 'omit', redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (o) { if (!o.ok) throw new Error(o.error || 'error'); F.data = JSON.parse(o.r); F.err = ''; F.at = Date.now();
-        (F.data.ev || []).forEach(function (e) { var p = PLANS[e.plan]; if (p) { e.plan = p[0]; if (!e.amt) e.amt = p[1]; } }); })
+        (F.data.ev || []).forEach(function (e) { var p = PLANS[e.plan]; if (p) { e.plan = p[0]; if (!e.amt) e.amt = p[1]; } });
+        try { localStorage.setItem('lmiSfCache', JSON.stringify(F.data)); } catch (e) {} })
       .catch(function (e) { F.err = String((e && e.message) || 'Network problem'); })
       .then(function () { F.busy = false; draw(); });
   };
