@@ -22,6 +22,7 @@
     '.sfd .tx small a{color:var(--mute);font-weight:500}.sfd .tx small{display:block;color:var(--mute);font-size:11.5px;margin-top:1px}.sfd .tm{flex:none;font-size:11.5px;color:var(--mute);text-align:right;white-space:nowrap}';
   document.head.appendChild(css);
 
+  css.textContent += '.sfsrc{font-size:12px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:6px 10px;margin:0 0 8px}';
   css.textContent += '.sfstick{position:sticky;z-index:20;background:#F4F6FB;padding:6px 0 8px;margin-bottom:10px!important}.sfstick.stk{box-shadow:0 8px 10px -8px rgba(5,19,45,.45)}';
   css.textContent += '.sfpg{margin:0 0 12px}.sfpg .tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;top:var(--sfh,0px);z-index:15;background:#F4F6FB;padding:6px 0 8px}' +
     '.sfpg .tb button{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 16px;font:600 13.5px Poppins,system-ui,sans-serif;color:var(--navy);cursor:pointer;display:flex;gap:7px;align-items:center}' +
@@ -65,7 +66,14 @@
     stg.addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 70) show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
     var ldb = w.querySelector('.pcl .ldbar'), chs = document.getElementById('pcch');   // search box + status chips + PIN chips travel together, pinned under the tabs
     if (ldb && chs && ldb.parentNode === chs.parentNode) { var ct = document.createElement('div'); ct.className = 'sfctl'; ldb.parentNode.insertBefore(ct, ldb); ct.appendChild(ldb); ct.appendChild(chs); }
-    show(cur, 0); counts();
+    srcNotes(w); show(cur, 0); counts();
+  }
+  function srcNotes(w) {
+    var N = { cust: 'ℹ️ Source: <b>Zoho Books</b> — customers, invoices and status chips here follow Zoho, not Razorpay. A cancel / pause done in Razorpay shows here only after the next Zoho sync; the live Razorpay status is on the Razorpay feed card.', inv: 'ℹ️ Source: <b>Zoho Books</b> invoices (not Razorpay).', feed: '' };
+    Array.prototype.forEach.call(w.querySelector('.stg').children, function (el, j) {
+      var k = ['cust', 'inv', 'feed'][j]; if (!N[k] || el.querySelector('.sfsrc')) return;
+      var d = document.createElement('div'); d.className = 'sfsrc'; d.innerHTML = N[k]; el.insertBefore(d, el.firstChild);
+    });
   }
   function counts() {
     var P = (window.D && D.paid) || {}, n = { feed: F.data ? (F.data.ev || []).length : '', cust: (P.custs || []).length, inv: (P.invs || []).length };
