@@ -32,7 +32,7 @@
     '@keyframes sfflipl{from{transform:rotateY(-70deg);opacity:0}to{transform:none;opacity:1}}@keyframes sfflipr{from{transform:rotateY(70deg);opacity:0}to{transform:none;opacity:1}}' +
     '.sfgap .sfv.pos{color:#15803D}.sfgap .sfv.neg{color:#B91C1C}' +
     '.sfpg .sfd .hd{position:sticky;top:var(--sft,0px);z-index:14;background:#fff;padding-bottom:2px}' +
-    '@media(min-width:900px){.sfpg .tbl{overflow:visible}.sfpg thead th{position:sticky;top:var(--sft,0px);z-index:13;background:#F1F4FA}}';
+    '.fh{z-index:14!important}';
   var OPENST = {}; try { OPENST = JSON.parse(localStorage.getItem('lmiSfOpen') || '{}'); } catch (e) {}
   function saveOpen() { try { localStorage.setItem('lmiSfOpen', JSON.stringify(OPENST)); } catch (e) {} }
   var LASTPG = 'cust';
@@ -96,7 +96,10 @@
       var wide = window.innerWidth >= 760, t = wide ? barBottom() : 0;
       g.style.position = wide ? 'sticky' : 'static'; g.style.top = t + 'px';
       var sfh = wide ? Math.round(t + g.offsetHeight) : 0, tbr = document.querySelector('#sfpg .tb');
-      document.documentElement.style.setProperty('--sfh', sfh + 'px'); document.documentElement.style.setProperty('--sft', (wide && tbr ? sfh + tbr.offsetHeight : 0) + 'px');
+      var sft = wide && tbr ? sfh + tbr.offsetHeight : 0, R = document.documentElement;
+      R.style.setProperty('--sfh', sfh + 'px'); R.style.setProperty('--sft', sft + 'px');
+      // the tracker's own floating table header (stickyHeads) sits at --hd + --bkh: push it down to just under our pinned boxes + tabs
+      if (sft) { var hd = parseFloat(getComputedStyle(R).getPropertyValue('--hd')) || 0; R.style.setProperty('--bkh', Math.max(0, sft - hd) + 'px'); if (typeof window.stickyHeads === 'function') window.stickyHeads(); }
       g.classList.toggle('stk', wide && window.scrollY > 40 && Math.abs(g.getBoundingClientRect().top - t) < 2);
     };
     window.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
