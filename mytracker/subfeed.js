@@ -14,7 +14,7 @@
     '@keyframes sfp{70%{box-shadow:0 0 0 7px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}' +
     '.sfd .sm{margin-left:auto;font-size:11.5px;color:var(--mute)}.sfd .rf{border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px 9px;font:600 13px Poppins,system-ui,sans-serif;cursor:pointer;color:var(--navy)}' +
     '.sfd .fl{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}.sfd .fl button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 10px;font:600 12px Poppins,system-ui,sans-serif;cursor:pointer;color:var(--navy)}.sfd .fl button.on{background:var(--navy);color:#fff;border-color:var(--navy)}' +
-    '.sfd .ls{max-height:340px;overflow:auto}' +
+    '.sfd .ls{max-height:none;overflow:visible}' +
     '.sfd .it{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-top:1px solid var(--line)}.sfd .it:first-child{border-top:0}' +
     '.sfd .bd{flex:none;min-width:84px;text-align:center;font-size:11.5px;font-weight:700;border-radius:9px;padding:2px 8px;margin-top:1px}' +
     '.sfd .bd.g{background:#E7F6EC;color:#15803D}.sfd .bd.a{background:#FEF3C7;color:#B45309}.sfd .bd.r{background:#FDE8E8;color:#B91C1C}.sfd .bd.n{background:var(--soft);color:var(--navy)}' +
@@ -124,7 +124,7 @@
     var b = function (k, l) { return '<button class="' + (F.st === k ? 'on' : '') + '" onclick="sfSet(\'' + k + '\')">' + l + ' ' + n[k] + '</button>'; };
     var h = '<div class="fl">' + b('', 'All') + b('active', '✓ New / active') + b('paused', '⏸ Paused') + b('cancelled', '✕ Cancelled / halted') + '</div><div class="ls">';
     if (!list.length) h += '<div class="note">No events yet.</div>';
-    list.slice(0, 40).forEach(function (e) {
+    list.slice(0, 80).forEach(function (e) {
       var k = cust(e), u = k ? k.url : zurl(e.zid), nmt = (k && k.name) || (e.name && !/^sub_/.test(e.name) ? e.name : '') || e.em || e.id,
         nm = u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(nmt) + ' ↗</a>' : '<b>' + esc(nmt) + '</b>',
         mo = e.mo || (k && k.mobile) || '', em = e.em || (k && k.email) || '',
