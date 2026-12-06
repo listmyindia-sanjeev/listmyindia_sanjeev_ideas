@@ -22,20 +22,24 @@
     '.sfd .tx small a{color:var(--mute);font-weight:500}.sfd .tx small{display:block;color:var(--mute);font-size:11.5px;margin-top:1px}.sfd .tm{flex:none;font-size:11.5px;color:var(--mute);text-align:right;white-space:nowrap}';
   document.head.appendChild(css);
 
-  css.textContent += '.sfstick{position:sticky;z-index:6;background:rgba(244,246,251,.96);backdrop-filter:blur(4px);padding:6px 0;margin-bottom:10px!important;transition:box-shadow .2s}.sfstick.stk{box-shadow:0 6px 10px -8px rgba(5,19,45,.45)}' +
-    '@media(min-width:760px){.sfstick{zoom:.62}}';
-  function stickTop() {   // bottom edge of any sticky/fixed header already on the page (tab bar etc.)
-    var m = 0; try { Array.prototype.forEach.call(document.querySelectorAll('header,nav,#tabs,.tabs,#hdr,.hdr,.top,#top,body>div'), function (e) {
-      var s = getComputedStyle(e); if ((s.position === 'sticky' || s.position === 'fixed') && !e.classList.contains('sfstick') && e.offsetHeight < 260) { var b = e.getBoundingClientRect().bottom; if (b > m && b < 300) m = b; } }); } catch (x) {}
-    return Math.round(m);
+  css.textContent += '.sfstick{position:sticky;z-index:6;background:#F4F6FB;padding:6px 0 8px;margin-bottom:10px!important}.sfstick.stk{box-shadow:0 8px 10px -8px rgba(5,19,45,.45)}';
+  function barBottom() {   // bottom edge of the page's sticky/fixed tab bar (found from the "Paid Customers" tab button)
+    var el = null; Array.prototype.forEach.call(document.querySelectorAll('button,a,div,span'), function (x) {
+      if (!el && x.children.length === 0 && /^\s*Paid Customers\s*$/.test(x.textContent) && !x.closest('#view')) el = x; });
+    for (var p = el; p && p !== document.body; p = p.parentElement) { var s = getComputedStyle(p);
+      if (s.position === 'sticky' || s.position === 'fixed') return Math.round(p.getBoundingClientRect().bottom); }
+    return 0;
   }
   function pin() {
     var g = document.querySelector('#view > .grid'), f = document.getElementById('sfeed');
     if (!g || !f || g.classList.contains('sfstick')) return;
     f.parentNode.insertBefore(g, f); g.classList.add('sfstick');
-    var t = stickTop(); g.style.top = (t / (window.innerWidth >= 760 ? .62 : 1)) + 'px';
-    var on = function () { g.classList.toggle('stk', g.getBoundingClientRect().top <= t + 1 && window.scrollY > 40); };
-    window.addEventListener('scroll', on, { passive: true });
+    var upd = function () {
+      if (!document.body.contains(g)) { window.removeEventListener('scroll', upd); return; }
+      var t = window.innerWidth >= 760 ? barBottom() : 0; g.style.position = window.innerWidth >= 760 ? 'sticky' : 'static'; g.style.top = t + 'px';
+      g.classList.toggle('stk', window.innerWidth >= 760 && Math.abs(g.getBoundingClientRect().top - t) < 2 && window.scrollY > 40);
+    };
+    window.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
   }
   var F = { st: '', data: null, err: '', at: 0, busy: false };
   var LAB = { created: 'New', authenticated: 'Authenticated', active: 'Active', pending: 'Payment pending', halted: 'Halted', paused: 'Paused', resumed: 'Resumed', cancelled: 'Cancelled', completed: 'Completed', expired: 'Expired' };
