@@ -28,7 +28,7 @@
     '.sfpg .tb button b{background:var(--soft);border-radius:9px;padding:0 8px;font-size:12px}.sfpg .tb button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.sfpg .tb button.on b{background:rgba(255,255,255,.2);color:#fff}' +
     '.sfpg .tb .ar{margin-left:auto;display:flex;gap:6px}.sfpg .tb .ar button{padding:4px 12px;font-size:16px}' +
     '.sfpg .stg{perspective:1400px}.sfpg .stg>*{display:none;margin-top:0!important}.sfpg .stg>.pg-on{display:block;backface-visibility:hidden;transform-origin:50% 0}' +
-    '.sfpg .stg>.pg-on.fl-l{animation:sfflipl .5s ease both}.sfpg .stg>.pg-on.fl-r{animation:sfflipr .5s ease both}' +
+    '.sfpg .stg>.pg-on.fl-l{animation:sfflipl .9s ease-in-out both}.sfpg .stg>.pg-on.fl-r{animation:sfflipr .9s ease-in-out both}' +
     '@keyframes sfflipl{from{transform:rotateY(-70deg);opacity:0}to{transform:none;opacity:1}}@keyframes sfflipr{from{transform:rotateY(70deg);opacity:0}to{transform:none;opacity:1}}' +
     '.sfgap .sfv.pos{color:#15803D}.sfgap .sfv.neg{color:#B91C1C}';
   var OPENST = {}; try { OPENST = JSON.parse(localStorage.getItem('lmiSfOpen') || '{}'); } catch (e) {}
@@ -42,10 +42,11 @@
       if (/^Customers$/i.test(t)) pages.push(['cust', '👥 Customers', el]); else if (/^All invoices$/i.test(t)) pages.push(['inv', '🧾 All invoices', el]);
     });
     if (pages.length < 2 || !pages[0][2]) return;
+    var anchor = pages[0][2], ORD = { cust: 0, inv: 1, feed: 2 }; pages.sort(function (a, b) { return ORD[a[0]] - ORD[b[0]]; });
     var w = document.createElement('div'); w.id = 'sfpg'; w.className = 'sfpg';
     w.innerHTML = '<div class="tb">' + pages.map(function (p, i) { return '<button data-i="' + i + '">' + p[1] + ' <b data-c="' + p[0] + '"></b></button>'; }).join('') +
       '<span class="ar"><button data-d="-1" title="Previous">‹</button><button data-d="1" title="Next">›</button></span></div><div class="stg"></div>';
-    pages[0][2].parentNode.insertBefore(w, pages[0][2]);
+    anchor.parentNode.insertBefore(w, anchor);
     var stg = w.querySelector('.stg'); pages.forEach(function (p) { stg.appendChild(p[2]); });
     var cur = 0; try { var s = localStorage.getItem(PGK); pages.forEach(function (p, i) { if (p[0] === s) cur = i; }); } catch (e) {}
     function show(i, dir) {
