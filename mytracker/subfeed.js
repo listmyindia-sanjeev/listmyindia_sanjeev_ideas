@@ -96,7 +96,7 @@
   }
   window.sfGoFeed = function (st) { F.st = st || ''; draw(); var b = document.querySelector('#sfpg .tb button[data-i="2"]'); if (b) b.click(); window.scrollTo(0, 0); };
   function mrrTile() {
-    var g = document.querySelector('#view > .grid'); if (!g || !F.data) return;
+    if (TAB !== 'paid' || !document.getElementById('sfeed')) return; var g = document.querySelector('#view > .grid'); if (!g || !F.data) return;
     var t = g.querySelector('.sfmrr');
     if (!t) { t = document.createElement('div'); t.className = 'tile sfmrr'; t.style.cursor = 'pointer'; t.addEventListener('click', function () { window.sfGoFeed('active'); }); g.appendChild(t); }
     var m = mrr();
@@ -104,7 +104,7 @@
     t.title = m.n + ' active Razorpay subscriptions. Razorpay amount taken as GST-inclusive (18%). Franchise share = tier % of the ex-GST amount for the customer\'s PIN (Franchises scorecard)' + (m.nm ? '; ' + m.nm + ' sub(s) without a PIN / not in Zoho counted at 0% share' : '') + '. TDS not deducted. Click to see the active subscriptions.';
   }
   function heroTile() {   // first box: total customers, split into active-with-subscription / stopped
-    var g = document.querySelector('#view > .grid'); if (!g || !F.data) return; var t = g.children[0]; if (!t || t.classList.contains('sfmrr')) return;
+    if (TAB !== 'paid' || !document.getElementById('sfeed')) return; var g = document.querySelector('#view > .grid'); if (!g || !F.data) return; var t = g.children[0]; if (!t || t.classList.contains('sfmrr')) return;
     var sEl = t.querySelector('.s'); if (!sEl) return;
     var P = (window.D && D.paid) || {}, C = P.custs || [], act = {};
     ((F.data && F.data.ev) || []).forEach(function (e) { if (e.st === 'active') { var k = cust(e); if (k) act[k.id] = 1; } });
@@ -113,7 +113,7 @@
     t.title = 'Total paid customers in Zoho Books. Active = has a live Razorpay subscription; paused / cancelled = subscription stopped; the rest have no subscription on record.';
   }
   function gapTile() {   // 5th summary box: how far apart the three blocks are (Razorpay subscriptions vs Zoho customers vs invoices)
-    var g = document.querySelector('#view > .grid'); if (!g || !F.data || g.children.length < 2) return;
+    if (TAB !== 'paid' || !document.getElementById('sfeed')) return; var g = document.querySelector('#view > .grid'); if (!g || !F.data || g.children.length < 2) return;
     var t = g.querySelector('.sfgap');
     if (!t) { t = g.children[1].cloneNode(true); t.classList.remove('alert', 'hero'); t.classList.add('sfgap'); t.removeAttribute('onclick'); t.style.cursor = 'pointer'; t.addEventListener('click', function () { if (Object.keys(gapReasons()).length) window.sfGoFeed('gap'); else { var b = document.querySelector('#sfpg .tb button[data-i="0"]'); if (b) b.click(); window.scrollTo(0, 0); } }); g.appendChild(t); }
     var leaves = []; Array.prototype.forEach.call(t.querySelectorAll('*'), function (e) { if (!e.children.length) leaves.push(e); });
@@ -137,7 +137,7 @@
     if (!g || !f || g.classList.contains('sfstick')) return;
     f.parentNode.insertBefore(g, f); g.classList.add('sfstick');
     var upd = function () {   // the 4 summary boxes stay pinned just under the tab bar; "Back to Home" and everything else scrolls behind them
-      if (!document.body.contains(g)) { window.removeEventListener('scroll', upd); return; }
+      if (!document.body.contains(g)) { window.removeEventListener('scroll', upd); ['--sfh', '--sft', '--bkh'].forEach(function (v) { document.documentElement.style.removeProperty(v); }); if (typeof window.stickyHeads === 'function') try { window.stickyHeads(); } catch (e) {} return; }
       var wide = window.innerWidth >= 760, t = wide ? barBottom() : 0;
       g.style.position = wide ? 'sticky' : 'static'; g.style.top = t + 'px';
       var sfh = wide ? Math.round(t + g.offsetHeight) : 0, tbr = document.querySelector('#sfpg .tb');
