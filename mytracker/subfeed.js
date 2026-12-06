@@ -19,7 +19,7 @@
     '.sfd .bd{flex:none;min-width:84px;text-align:center;font-size:11.5px;font-weight:700;border-radius:9px;padding:2px 8px;margin-top:1px}' +
     '.sfd .bd.g{background:#E7F6EC;color:#15803D}.sfd .bd.a{background:#FEF3C7;color:#B45309}.sfd .bd.r{background:#FDE8E8;color:#B91C1C}.sfd .bd.n{background:var(--soft);color:var(--navy)}' +
     '.sfd .tx{min-width:0;flex:1;font-size:13px;overflow-wrap:anywhere}.sfd .tx a{color:var(--blue);font-weight:600;text-decoration:none}.sfd .tx a:hover{text-decoration:underline}' +
-    '.sfd .tx small{display:block;color:var(--mute);font-size:11.5px;margin-top:1px}.sfd .tm{flex:none;font-size:11.5px;color:var(--mute);text-align:right;white-space:nowrap}';
+    '.sfd .tx small a{color:var(--mute);font-weight:500}.sfd .tx small{display:block;color:var(--mute);font-size:11.5px;margin-top:1px}.sfd .tm{flex:none;font-size:11.5px;color:var(--mute);text-align:right;white-space:nowrap}';
   document.head.appendChild(css);
 
   var F = { st: '', data: null, err: '', at: 0, busy: false };
@@ -33,6 +33,11 @@
   }
   function stamp(ts) { var x = new Date(ts + 330 * 60000), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p = function (n) { return (n < 10 ? '0' : '') + n; };
     return x.getUTCDate() + ' ' + M[x.getUTCMonth()] + ' ' + p(x.getUTCHours()) + ':' + p(x.getUTCMinutes()); }
+  function cust(e) {
+    var C = (window.D && D.paid && D.paid.custs) || [], em = String(e.em || '').toLowerCase(), mo = String(e.mo || '').replace(/\D/g, '').slice(-10);
+    return C.filter(function (x) { return (e.zid && x.id === e.zid) || (em && String(x.email || '').toLowerCase() === em) || (mo.length === 10 && String(x.mobile || '').replace(/\D/g, '').slice(-10) === mo); })[0];
+  }
+  function tel(m) { var d = String(m || '').replace(/\D/g, ''); if (!d) return ''; if (d.length === 10) d = '91' + d; return '<a href="tel:+' + d + '">📞 ' + esc(m) + '</a>'; }
   function zurl(zid) { var c = ((window.D && D.paid && D.paid.custs) || []).filter(function (x) { return x.id === zid; })[0]; return c ? c.url : ''; }
   function body() {
     if (F.err && !F.data) return '<div class="note">Could not load the feed: ' + esc(F.err) + '</div>';
@@ -44,9 +49,12 @@
     var h = '<div class="fl">' + b('', 'All') + b('active', '✓ New / active') + b('paused', '⏸ Paused') + b('cancelled', '✕ Cancelled / halted') + '</div><div class="ls">';
     if (!list.length) h += '<div class="note">No events yet.</div>';
     list.slice(0, 40).forEach(function (e) {
-      var u = zurl(e.zid), nm = u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(e.name) + ' ↗</a>' : '<b>' + esc(e.name) + '</b>';
+      var k = cust(e), u = k ? k.url : zurl(e.zid), nmt = (k && k.name) || (e.name && !/^sub_/.test(e.name) ? e.name : '') || e.em || e.id,
+        nm = u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(nmt) + ' ↗</a>' : '<b>' + esc(nmt) + '</b>',
+        mo = e.mo || (k && k.mobile) || '', em = e.em || (k && k.email) || '',
+        ct = [tel(mo), em && nmt !== em ? '<a href="mailto:' + esc(em) + '">✉️ ' + esc(em) + '</a>' : ''].filter(String).join(' · ');
       h += '<div class="it"><span class="bd ' + cls(e.st) + '">' + esc(LAB[e.st] || e.st) + '</span><div class="tx">' + nm +
-        '<small>' + esc(e.plan || 'Subscription') + (e.amt ? ' · ' + inr(e.amt, 1) : '') + (e.next && /^(active|authenticated|created|pending|paused|resumed)$/.test(e.st) ? ' · next ' + esc(dt(e.next, 1)) : '') + '</small></div>' +
+        (ct ? '<small>' + ct + '</small>' : '') + '<small>' + esc(e.plan || 'Subscription') + (e.amt ? ' · ' + inr(e.amt, 1) : '') + (e.next && /^(active|authenticated|created|pending|paused|resumed)$/.test(e.st) ? ' · next ' + esc(dt(e.next, 1)) : '') + '</small></div>' +
         '<div class="tm">' + esc(ago(e.ts, F.data.now)) + '<br>' + esc(stamp(e.ts)) + '</div></div>';
     });
     return h + '</div>';
