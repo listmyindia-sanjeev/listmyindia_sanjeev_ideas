@@ -22,6 +22,21 @@
     '.sfd .tx small a{color:var(--mute);font-weight:500}.sfd .tx small{display:block;color:var(--mute);font-size:11.5px;margin-top:1px}.sfd .tm{flex:none;font-size:11.5px;color:var(--mute);text-align:right;white-space:nowrap}';
   document.head.appendChild(css);
 
+  css.textContent += '.sfstick{position:sticky;z-index:6;background:rgba(244,246,251,.96);backdrop-filter:blur(4px);padding:6px 0;margin-bottom:10px!important;transition:box-shadow .2s}.sfstick.stk{box-shadow:0 6px 10px -8px rgba(5,19,45,.45)}' +
+    '@media(min-width:760px){.sfstick{zoom:.62}}';
+  function stickTop() {   // bottom edge of any sticky/fixed header already on the page (tab bar etc.)
+    var m = 0; try { Array.prototype.forEach.call(document.querySelectorAll('header,nav,#tabs,.tabs,#hdr,.hdr,.top,#top,body>div'), function (e) {
+      var s = getComputedStyle(e); if ((s.position === 'sticky' || s.position === 'fixed') && !e.classList.contains('sfstick') && e.offsetHeight < 260) { var b = e.getBoundingClientRect().bottom; if (b > m && b < 300) m = b; } }); } catch (x) {}
+    return Math.round(m);
+  }
+  function pin() {
+    var g = document.querySelector('#view > .grid'), f = document.getElementById('sfeed');
+    if (!g || !f || g.classList.contains('sfstick')) return;
+    f.parentNode.insertBefore(g, f); g.classList.add('sfstick');
+    var t = stickTop(); g.style.top = (t / (window.innerWidth >= 760 ? .62 : 1)) + 'px';
+    var on = function () { g.classList.toggle('stk', g.getBoundingClientRect().top <= t + 1 && window.scrollY > 40); };
+    window.addEventListener('scroll', on, { passive: true });
+  }
   var F = { st: '', data: null, err: '', at: 0, busy: false };
   var LAB = { created: 'New', authenticated: 'Authenticated', active: 'Active', pending: 'Payment pending', halted: 'Halted', paused: 'Paused', resumed: 'Resumed', cancelled: 'Cancelled', completed: 'Completed', expired: 'Expired' };
   function cls(s) { return /cancel|halt|expir/.test(s) ? 'r' : /paus|pend/.test(s) ? 'a' : /complet/.test(s) ? 'n' : /activ|authen|creat|resum/.test(s) ? 'g' : 'n'; }
@@ -77,7 +92,7 @@
   var _v = window.vPaid;
   window.vPaid = function () {
     var h = _v.apply(this, arguments);
-    setTimeout(function () { draw(); if (!F.data || Date.now() - F.at > 20000) sfLoad(); }, 0);
+    setTimeout(function () { pin(); draw(); if (!F.data || Date.now() - F.at > 20000) sfLoad(); }, 0);
     return '<div id="sfeed" class="sfd">' + head() + body() + '</div>' + h;
   };
   setInterval(function () { if (TAB === 'paid' && !document.hidden && document.getElementById('sfeed')) sfLoad(); }, 60000);
