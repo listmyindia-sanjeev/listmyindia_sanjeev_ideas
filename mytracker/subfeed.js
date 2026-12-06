@@ -33,7 +33,7 @@
     '.sfgap .sfv.pos{color:#15803D}.sfgap .sfv.neg{color:#B91C1C}';
   var OPENST = {}; try { OPENST = JSON.parse(localStorage.getItem('lmiSfOpen') || '{}'); } catch (e) {}
   function saveOpen() { try { localStorage.setItem('lmiSfOpen', JSON.stringify(OPENST)); } catch (e) {} }
-  var PGK = 'lmiSfPage';
+  var LASTPG = 'cust';
   function deco() {   // Razorpay feed / Customers / All invoices become 3 pages of one card — flip sideways between them
     var v = document.getElementById('view'); if (!v || document.getElementById('sfpg')) return;
     var pages = [['feed', '⚡ Razorpay feed', document.getElementById('sfeed')]];
@@ -48,12 +48,12 @@
       '<span class="ar"><button data-d="-1" title="Previous">‹</button><button data-d="1" title="Next">›</button></span></div><div class="stg"></div>';
     anchor.parentNode.insertBefore(w, anchor);
     var stg = w.querySelector('.stg'); pages.forEach(function (p) { stg.appendChild(p[2]); });
-    var cur = 0; try { var s = localStorage.getItem(PGK); pages.forEach(function (p, i) { if (p[0] === s) cur = i; }); } catch (e) {}
+    var cur = 0; pages.forEach(function (p, i) { if (p[0] === LASTPG) cur = i; });   // every fresh page load opens on Customers; within a visit it keeps the page you chose
     function show(i, dir) {
       cur = (i + pages.length) % pages.length;
       Array.prototype.forEach.call(stg.children, function (el, j) { el.classList.remove('pg-on', 'fl-l', 'fl-r'); if (j === cur) { void el.offsetWidth; el.classList.add('pg-on'); if (dir) el.classList.add(dir > 0 ? 'fl-r' : 'fl-l'); } });
       Array.prototype.forEach.call(w.querySelectorAll('.tb > button'), function (b, j) { b.classList.toggle('on', j === cur); });
-      try { localStorage.setItem(PGK, pages[cur][0]); } catch (e) {}
+      LASTPG = pages[cur][0];
       if (typeof window.pcList === 'function' && pages[cur][0] === 'cust') window.pcList();
     }
     w.addEventListener('click', function (e) { var b = e.target.closest('.tb button'); if (!b) return;
