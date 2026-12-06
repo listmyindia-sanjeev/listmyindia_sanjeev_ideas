@@ -1,0 +1,78 @@
+/* List My India™ — Founder Tracker add-on: Paid Customers → live Razorpay subscription feed (v1, 6 Dec 2026)
+ * Loaded by one line before </body> in mytracker/dash.html (after paid.js):  <script src="subfeed.js?v=1"></script>
+ * Shows the latest subscription events (new / active / paused / cancelled / halted…) at the top of the Paid Customers tab and
+ * refreshes itself every 60 seconds while that tab is open (API ?api=subFeed, no cache). Business names open in Zoho Books.
+ */
+(function () {
+  if (window.lmiSubFeed || typeof window.vPaid !== 'function' || typeof TAB === 'undefined') return;
+  window.lmiSubFeed = 1;
+  var css = document.createElement('style');
+  css.textContent =
+    '.sfd{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}' +
+    '.sfd .sh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sfd .sh b{font-size:15px}' +
+    '.sfd .dot{width:9px;height:9px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 0 rgba(22,163,74,.5);animation:sfp 2s infinite}.sfd .dot.off{background:#9CA3AF;animation:none}' +
+    '@keyframes sfp{70%{box-shadow:0 0 0 7px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}' +
+    '.sfd .sm{margin-left:auto;font-size:11.5px;color:var(--mute)}.sfd .rf{border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px 9px;font:600 13px Poppins,system-ui,sans-serif;cursor:pointer;color:var(--navy)}' +
+    '.sfd .fl{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}.sfd .fl button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 10px;font:600 12px Poppins,system-ui,sans-serif;cursor:pointer;color:var(--navy)}.sfd .fl button.on{background:var(--navy);color:#fff;border-color:var(--navy)}' +
+    '.sfd .ls{max-height:340px;overflow:auto}' +
+    '.sfd .it{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-top:1px solid var(--line)}.sfd .it:first-child{border-top:0}' +
+    '.sfd .bd{flex:none;min-width:84px;text-align:center;font-size:11.5px;font-weight:700;border-radius:9px;padding:2px 8px;margin-top:1px}' +
+    '.sfd .bd.g{background:#E7F6EC;color:#15803D}.sfd .bd.a{background:#FEF3C7;color:#B45309}.sfd .bd.r{background:#FDE8E8;color:#B91C1C}.sfd .bd.n{background:var(--soft);color:var(--navy)}' +
+    '.sfd .tx{min-width:0;flex:1;font-size:13px;overflow-wrap:anywhere}.sfd .tx a{color:var(--blue);font-weight:600;text-decoration:none}.sfd .tx a:hover{text-decoration:underline}' +
+    '.sfd .tx small{display:block;color:var(--mute);font-size:11.5px;margin-top:1px}.sfd .tm{flex:none;font-size:11.5px;color:var(--mute);text-align:right;white-space:nowrap}';
+  document.head.appendChild(css);
+
+  var F = { st: '', data: null, err: '', at: 0, busy: false };
+  var LAB = { created: 'New', authenticated: 'Authenticated', active: 'Active', pending: 'Payment pending', halted: 'Halted', paused: 'Paused', resumed: 'Resumed', cancelled: 'Cancelled', completed: 'Completed', expired: 'Expired' };
+  function cls(s) { return /cancel|halt|expir/.test(s) ? 'r' : /paus|pend/.test(s) ? 'a' : /complet/.test(s) ? 'n' : /activ|authen|creat|resum/.test(s) ? 'g' : 'n'; }
+  function grp(s) { return /cancel|halt|expir|complet/.test(s) ? 'cancelled' : /paus|pend/.test(s) ? 'paused' : 'active'; }
+  function ago(ts, now) {
+    var s = Math.max(0, Math.round(((now || Date.now()) - ts) / 1000));
+    if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago';
+    var d = Math.round(s / 86400); return d < 31 ? d + ' day' + (d === 1 ? '' : 's') + ' ago' : '';
+  }
+  function stamp(ts) { var x = new Date(ts + 330 * 60000), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return x.getUTCDate() + ' ' + M[x.getUTCMonth()] + ' ' + p(x.getUTCHours()) + ':' + p(x.getUTCMinutes()); }
+  function zurl(zid) { var c = ((window.D && D.paid && D.paid.custs) || []).filter(function (x) { return x.id === zid; })[0]; return c ? c.url : ''; }
+  function body() {
+    if (F.err && !F.data) return '<div class="note">Could not load the feed: ' + esc(F.err) + '</div>';
+    if (!F.data) return '<div class="note">Loading…</div>';
+    var all = F.data.ev || [], n = { '': all.length, active: 0, paused: 0, cancelled: 0 };
+    all.forEach(function (e) { n[grp(e.st)]++; });
+    var list = all.filter(function (e) { return !F.st || grp(e.st) === F.st; });
+    var b = function (k, l) { return '<button class="' + (F.st === k ? 'on' : '') + '" onclick="sfSet(\'' + k + '\')">' + l + ' ' + n[k] + '</button>'; };
+    var h = '<div class="fl">' + b('', 'All') + b('active', '✓ New / active') + b('paused', '⏸ Paused') + b('cancelled', '✕ Cancelled / halted') + '</div><div class="ls">';
+    if (!list.length) h += '<div class="note">No events yet.</div>';
+    list.slice(0, 40).forEach(function (e) {
+      var u = zurl(e.zid), nm = u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(e.name) + ' ↗</a>' : '<b>' + esc(e.name) + '</b>';
+      h += '<div class="it"><span class="bd ' + cls(e.st) + '">' + esc(LAB[e.st] || e.st) + '</span><div class="tx">' + nm +
+        '<small>' + esc(e.plan || 'Subscription') + (e.amt ? ' · ' + inr(e.amt, 1) : '') + (e.next && /^(active|authenticated|created|pending|paused|resumed)$/.test(e.st) ? ' · next ' + esc(dt(e.next, 1)) : '') + '</small></div>' +
+        '<div class="tm">' + esc(ago(e.ts, F.data.now)) + '<br>' + esc(stamp(e.ts)) + '</div></div>';
+    });
+    return h + '</div>';
+  }
+  function head() {
+    var live = F.at && !F.err;
+    return '<div class="sh"><span class="dot' + (live ? '' : ' off') + '"></span><b>Live Razorpay feed</b><button class="rf" onclick="sfLoad(1)" title="Refresh now">↻</button>' +
+      '<span class="sm">' + (F.data ? (F.data.total + ' subscriptions · ') : '') + (F.at ? 'checked ' + new Date(F.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · auto 60 s' : '') + (F.err && F.data ? ' · ⚠ retrying' : '') + '</span></div>';
+  }
+  function draw() { var el = document.getElementById('sfeed'); if (el) el.innerHTML = head() + body(); }
+  window.sfSet = function (k) { F.st = k; draw(); };
+  window.sfLoad = function (force) {
+    if (F.busy || typeof LMI_API === 'undefined') return; F.busy = true;
+    fetch(LMI_API + '?api=subFeed&tok=' + encodeURIComponent(TOK || ''), { credentials: 'omit', redirect: 'follow' })
+      .then(function (r) { return r.json(); })
+      .then(function (o) { if (!o.ok) throw new Error(o.error || 'error'); F.data = JSON.parse(o.r); F.err = ''; F.at = Date.now(); })
+      .catch(function (e) { F.err = String((e && e.message) || 'Network problem'); })
+      .then(function () { F.busy = false; draw(); });
+  };
+  var _v = window.vPaid;
+  window.vPaid = function () {
+    var h = _v.apply(this, arguments);
+    setTimeout(function () { draw(); if (!F.data || Date.now() - F.at > 20000) sfLoad(); }, 0);
+    return '<div id="sfeed" class="sfd">' + head() + body() + '</div>' + h;
+  };
+  setInterval(function () { if (TAB === 'paid' && !document.hidden && document.getElementById('sfeed')) sfLoad(); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && TAB === 'paid' && document.getElementById('sfeed') && Date.now() - F.at > 30000) sfLoad(); });
+  if (TAB === 'paid' && window.D) { try { render(); } catch (e) {} }
+})();
