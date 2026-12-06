@@ -30,7 +30,9 @@
     '.sfpg .stg{perspective:1400px}.sfpg .stg>*{display:none;margin-top:0!important}.sfpg .stg>.pg-on{display:block;backface-visibility:hidden;transform-origin:50% 0}' +
     '.sfpg .stg>.pg-on.fl-l{animation:sfflipl .9s ease-in-out both}.sfpg .stg>.pg-on.fl-r{animation:sfflipr .9s ease-in-out both}' +
     '@keyframes sfflipl{from{transform:rotateY(-70deg);opacity:0}to{transform:none;opacity:1}}@keyframes sfflipr{from{transform:rotateY(70deg);opacity:0}to{transform:none;opacity:1}}' +
-    '.sfgap .sfv.pos{color:#15803D}.sfgap .sfv.neg{color:#B91C1C}';
+    '.sfgap .sfv.pos{color:#15803D}.sfgap .sfv.neg{color:#B91C1C}' +
+    '.sfpg .sfd .hd{position:sticky;top:var(--sft,0px);z-index:14;background:#fff;padding-bottom:2px}' +
+    '@media(min-width:900px){.sfpg .tbl{overflow:visible}.sfpg thead th{position:sticky;top:var(--sft,0px);z-index:13;background:#F1F4FA}}';
   var OPENST = {}; try { OPENST = JSON.parse(localStorage.getItem('lmiSfOpen') || '{}'); } catch (e) {}
   function saveOpen() { try { localStorage.setItem('lmiSfOpen', JSON.stringify(OPENST)); } catch (e) {} }
   var LASTPG = 'cust';
@@ -93,7 +95,8 @@
       if (!document.body.contains(g)) { window.removeEventListener('scroll', upd); return; }
       var wide = window.innerWidth >= 760, t = wide ? barBottom() : 0;
       g.style.position = wide ? 'sticky' : 'static'; g.style.top = t + 'px';
-      document.documentElement.style.setProperty('--sfh', (wide ? Math.round(t + g.offsetHeight) : 0) + 'px');
+      var sfh = wide ? Math.round(t + g.offsetHeight) : 0, tbr = document.querySelector('#sfpg .tb');
+      document.documentElement.style.setProperty('--sfh', sfh + 'px'); document.documentElement.style.setProperty('--sft', (wide && tbr ? sfh + tbr.offsetHeight : 0) + 'px');
       g.classList.toggle('stk', wide && window.scrollY > 40 && Math.abs(g.getBoundingClientRect().top - t) < 2);
     };
     window.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
@@ -140,7 +143,10 @@
     return '<div class="sh"><span class="dot' + (live ? '' : ' off') + '"></span><b>Live Razorpay feed</b><button class="rf" onclick="sfLoad(1)" title="Refresh now">↻</button>' +
       '<span class="sm">' + (F.data ? (F.data.total + ' subscriptions · ') : '') + (F.at ? 'checked ' + new Date(F.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · auto 60 s' : '') + (F.err && F.data ? ' · ⚠ retrying' : '') + '</span></div>';
   }
-  function draw() { var el = document.getElementById('sfeed'); if (el) el.innerHTML = head() + body(); gapTile(); counts(); }
+  function draw() { var el = document.getElementById('sfeed'); if (el) { el.innerHTML = head() + body();
+      var sh = el.querySelector('.sh'), fl = el.querySelector('.fl');
+      if (sh && fl) { var d = document.createElement('div'); d.className = 'hd'; el.insertBefore(d, sh); d.appendChild(sh); d.appendChild(fl); } }
+    gapTile(); counts(); }
   window.sfSet = function (k) { F.st = k; draw(); };
   window.sfLoad = function (force) {
     if (F.busy || typeof LMI_API === 'undefined') return; F.busy = true;
