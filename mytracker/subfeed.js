@@ -28,9 +28,7 @@
     '.sfpg .tb button{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 16px;font:600 13.5px Poppins,system-ui,sans-serif;color:var(--navy);cursor:pointer;display:flex;gap:7px;align-items:center}' +
     '.sfpg .tb button b{background:var(--soft);border-radius:9px;padding:0 8px;font-size:12px}.sfpg .tb button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.sfpg .tb button.on b{background:rgba(255,255,255,.2);color:#fff}' +
     '.sfpg .tb .ar{margin-left:auto;display:flex;gap:6px}.sfpg .tb .ar button{padding:4px 12px;font-size:16px}' +
-    '.sfpg .stg{perspective:1400px}.sfpg .stg>*{display:none;margin-top:0!important}.sfpg .stg>.pg-on{display:block;backface-visibility:hidden;transform-origin:50% 0}' +
-    '.sfpg .stg>.pg-on.fl-l{animation:sfflipl .9s ease-in-out both}.sfpg .stg>.pg-on.fl-r{animation:sfflipr .9s ease-in-out both}' +
-    '@keyframes sfflipl{from{transform:rotateY(-70deg);opacity:0}to{transform:none;opacity:1}}@keyframes sfflipr{from{transform:rotateY(70deg);opacity:0}to{transform:none;opacity:1}}' +
+    '.sfpg .stg{}.sfpg .stg>*{display:none;margin-top:0!important}.sfpg .stg>.pg-on{display:block;}' +
     '.sfgap .sfv.pos{color:#15803D}.sfgap .sfv.neg{color:#B91C1C}' +
     '.sfpg .sfd .hd{position:sticky;top:var(--sft,0px);z-index:14;background:#fff;padding-bottom:2px}' +
     '.fh{z-index:14!important}.sfctl{position:sticky;top:var(--sft,0px);z-index:14;background:#fff;padding:4px 0 6px}';
@@ -54,7 +52,7 @@
     var cur = 0; pages.forEach(function (p, i) { if (p[0] === LASTPG) cur = i; });   // every fresh page load opens on Customers; within a visit it keeps the page you chose
     function show(i, dir) {
       cur = (i + pages.length) % pages.length;
-      Array.prototype.forEach.call(stg.children, function (el, j) { el.classList.remove('pg-on', 'fl-l', 'fl-r'); if (j === cur) { void el.offsetWidth; el.classList.add('pg-on'); if (dir) el.classList.add(dir > 0 ? 'fl-r' : 'fl-l'); } });
+      Array.prototype.forEach.call(stg.children, function (el, j) { el.classList.remove('pg-on', 'fl-l', 'fl-r'); if (j === cur) { void el.offsetWidth; el.classList.add('pg-on'); } });
       Array.prototype.forEach.call(w.querySelectorAll('.tb > button'), function (b, j) { b.classList.toggle('on', j === cur); });
       LASTPG = pages[cur][0];
       if (typeof window.pcList === 'function' && pages[cur][0] === 'cust') window.pcList();
