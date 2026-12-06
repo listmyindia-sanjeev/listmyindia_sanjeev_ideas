@@ -22,7 +22,7 @@
     '.sfd .tx small a{color:var(--mute);font-weight:500}.sfd .tx small{display:block;color:var(--mute);font-size:11.5px;margin-top:1px}.sfd .tm{flex:none;font-size:11.5px;color:var(--mute);text-align:right;white-space:nowrap}';
   document.head.appendChild(css);
 
-  css.textContent += '.sfstick{position:sticky;z-index:6;background:#F4F6FB;padding:6px 0 8px;margin-bottom:10px!important}.sfstick.stk{box-shadow:0 8px 10px -8px rgba(5,19,45,.45)}';
+  css.textContent += '.sfstick{position:sticky;z-index:20;background:#F4F6FB;padding:6px 0 8px;margin-bottom:10px!important}.sfstick.stk{box-shadow:0 8px 10px -8px rgba(5,19,45,.45)}';
   function barBottom() {   // bottom edge of the page's sticky/fixed tab bar (found from the "Paid Customers" tab button)
     var el = null; Array.prototype.forEach.call(document.querySelectorAll('button,a,div,span'), function (x) {
       if (!el && x.children.length === 0 && /^\s*Paid Customers\s*$/.test(x.textContent) && !x.closest('#view')) el = x; });
@@ -34,15 +34,11 @@
     var g = document.querySelector('#view > .grid'), f = document.getElementById('sfeed');
     if (!g || !f || g.classList.contains('sfstick')) return;
     f.parentNode.insertBefore(g, f); g.classList.add('sfstick');
-    var last = window.scrollY, down = false;   // scrolling down: the boxes scroll away (max room for the lists); scrolling up: they slide back in under the tab bar
-    var upd = function () {
+    var upd = function () {   // the 4 summary boxes stay pinned just under the tab bar; "Back to Home" and everything else scrolls behind them
       if (!document.body.contains(g)) { window.removeEventListener('scroll', upd); return; }
-      var y = window.scrollY, wide = window.innerWidth >= 760;
-      if (y > last + 4) down = true; else if (y < last - 4) down = false;
-      last = y;
-      var t = wide ? barBottom() : 0, pinned = wide && !down && y > 40;
-      g.style.position = pinned ? 'sticky' : 'static'; g.style.top = t + 'px';
-      g.classList.toggle('stk', pinned && Math.abs(g.getBoundingClientRect().top - t) < 2);
+      var wide = window.innerWidth >= 760, t = wide ? barBottom() : 0;
+      g.style.position = wide ? 'sticky' : 'static'; g.style.top = t + 'px';
+      g.classList.toggle('stk', wide && window.scrollY > 40 && Math.abs(g.getBoundingClientRect().top - t) < 2);
     };
     window.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
   }
