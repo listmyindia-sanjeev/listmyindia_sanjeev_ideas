@@ -9,7 +9,7 @@
   var PTS_JOIN = 10, PTS_PAID = 990, PTS_RUPEE = 10, LINK = 'https://listmyindia.com/r/P6GMQH';
   var SIGN = '\n\nRegards,\nSanjeev Kumar\nList My India™\nwww.listmyindia.com';
 
-  var PROF = [['user', 'User'], ['biz', 'Business Owner'], ['fp', 'Franchise Partner'], ['gp', 'Growth Partner']];
+  var PROF = [['user', 'User'], ['biz', 'Business Owner'], ['fp', 'Franchise Partner'], ['gp', 'Growth Partner'], ['sgp', 'Super Growth Partner']];
   var STEP = ['', 'Introduction', 'Voucher steps', 'Their profile', 'Other options', 'Check-in'];
   var P = {
     user: { name: 'User', line: '*For you:* find local shops, services and home-based businesses near you, free of cost.',
@@ -23,7 +23,10 @@
       ask: 'Which PIN code are you interested in? I can check its availability and take you through the plan.' },
     gp: { name: 'Growth Partner', line: '*Growth Partner:* book PIN codes and refer Franchise Partners, and earn commission as per the agreement. No office needed; a booking fee applies.',
       brief: 'Growth Partner: refer franchises and earn commission (booking fee applies)', tag: 'the Growth Partner opportunity',
-      ask: 'Which areas or PIN codes do you know well? I can explain how booking and commission work.' }
+      ask: 'Which areas or PIN codes do you know well? I can explain how booking and commission work.' },
+    sgp: { name: 'Super Growth Partner', line: '*Super Growth Partner:* book a block of PIN codes and refer Growth Partners or Franchise Partners, and earn commission as per the agreement. No office needed; a booking fee applies.',
+      brief: 'Super Growth Partner: book a block of PIN codes and refer Growth or Franchise Partners (booking fee applies)', tag: 'the Super Growth Partner opportunity',
+      ask: 'Which cities or areas could you cover with a block of PIN codes? I can explain how booking, referral and commission work.' }
   };
   var V_FULL = '🎁 *Earn Amazon gift vouchers, with no investment*\n▸ Register free and get your own referral code\n▸ ' + PTS_JOIN + ' points when someone joins with your code\n▸ ' + PTS_PAID + ' points (worth ₹' + (PTS_PAID / PTS_RUPEE) + ') when a business you refer takes a paid listing\n' + PTS_RUPEE + ' points = ₹1. Redeemable as Amazon gift vouchers as per programme terms and conditions.';
   var V_HOW = '🎁 *How to start earning your Amazon voucher (no investment)*\n1. Register free on List My India\n2. Copy your referral code or link from your profile\n3. Share it with family, friends, society groups and local businesses\n▸ ' + PTS_JOIN + ' points per person who joins, ' + PTS_PAID + ' points (worth ₹' + (PTS_PAID / PTS_RUPEE) + ') per referred business that takes a paid listing\n' + PTS_RUPEE + ' points = ₹1. Redeemable as per programme terms and conditions.';
@@ -48,7 +51,7 @@
     else if (o.kind === 2) b = [open + ' here is the easiest way to begin.', V_HOW + join, me.line, compact(p)];
     else if (o.kind === 3) b = [open + ' I would like to take ' + me.tag + ' forward with you.', me.line, me.ask, V_SHORT + join, compact(p)];
     else if (o.kind === 4) b = [open + ' apart from ' + me.tag + ', there is more you can do with us.', list(p), V_SHORT + join, 'Which one would you like to know more about?', NOTE];
-    else if (o.kind === 5) b = [open + ' just checking in with you about ' + me.tag + '.', V_SHORT + join, 'Reply with a number and I will share the details:\n1. Amazon voucher steps\n2. Business listing\n3. Franchise Partner\n4. Growth Partner'];
+    else if (o.kind === 5) b = [open + ' just checking in with you about ' + me.tag + '.', V_SHORT + join, 'Reply with a number and I will share the details:\n1. Amazon voucher steps\n2. Business listing\n3. Franchise Partner\n4. Growth Partner\n5. Super Growth Partner'];
     else b = [open + (c.last || c.replied ? ' here is a quick overview.' : ''), me.line, V_FULL + join, list(p), 'Shall I help you get started?', NOTE];
     return hi + b.join('\n\n') + SIGN;
   }
@@ -118,9 +121,9 @@
     }
     history(c, ups);
     var A = D.leadRoles, rec = A && !A.error && A[row], R = (rec && rec.r) || {};
-    var role = R.fp ? 'fp' : (R.sgp || R.gp) ? 'gp' : R.biz ? 'biz' : R.user ? 'user' : '';
+    var role = R.fp ? 'fp' : R.sgp ? 'sgp' : R.gp ? 'gp' : R.biz ? 'biz' : R.user ? 'user' : '';
     var t = val(r, 'May be Suited for (our thought)') + ' ' + val(r, 'Exploring for');
-    c.prof = role || (c.last && c.last.prof) || (/franchise/i.test(t) ? 'fp' : /growth/i.test(t) ? 'gp' : /business|listing|shop|owner/i.test(t) ? 'biz' : 'user');
+    c.prof = role || (c.last && c.last.prof) || (/franchise/i.test(t) ? 'fp' : /super growth/i.test(t) ? 'sgp' : /growth/i.test(t) ? 'gp' : /business|listing|shop|owner/i.test(t) ? 'biz' : 'user');
     c.onLmi = !!((R.user && /registered|active/i.test(R.user.st)) || (R.biz && /listed/i.test(R.biz.ls || '') && !/not listed/i.test(R.biz.ls)));
     c.about = (c.stage ? 'Stage: ' + c.stage : '') + (role ? ' · Role: ' + P[role].name : ' · no role ticked yet');
     return c;
