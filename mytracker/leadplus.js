@@ -1,11 +1,9 @@
 /* List My India™ — Founder Tracker add-on: Leads tab — Delete lead + stage-based WhatsApp (v1, 12 Dec 2026)
  * Loaded by one line before </body> in mytracker/dash.html, after lmimsg.js and wafix.js:  <script src="leadplus.js?v=1"></script>
  * 1) Lead form: "🗑 Delete lead" (asks first; a copy is kept in the Leads_Deleted tab of the Sheet). API ?api=leadDelete.
- * 2) The green WhatsApp icon on a lead now opens WhatsApp with the NEXT-STAGE message from the message writer
- *    (1 Introduction, Business listing offer, Voucher steps, Their profile, Other options, Check-in, Couldn't connect)
- *    instead of the old IITF message. Then "✍ Sent? Confirm" records it, exactly as before.
- *    If an earlier message is still unconfirmed, the icon opens the writer's "Did you send it?" screen first.
- *    The old IITF message stays on IITF Visitors cards and in the writer's own buttons.
+ * 2) The green WhatsApp icon on a lead opens the message writer (v2), with the NEXT message pre-selected from the last
+ *    confirmed one (1 Introduction, Business listing offer, Voucher steps, Their profile, Other options, Check-in, Couldn't connect).
+ *    You press "Open in WhatsApp" there, then confirm "Did you send it?" — same as the ✍ button. It never jumps straight to the chat.
  */
 (function () {
   if (window.lmiLeadPlus) return; window.lmiLeadPlus = 1;
@@ -66,21 +64,20 @@
     if (m) return +m[1];
     var s = el('lw_s'); m = s && /lwSave\((\d+)\)/.exec(s.getAttribute('onclick') || ''); return m ? +m[1] : 0;
   }
-  // window-level capture runs before the page's own WhatsApp "copy & open" handler
+  // window-level capture runs before the page's own WhatsApp "copy & open" handler.
+  // The icon opens the message writer (next message pre-selected from the last confirmed one); "Open in WhatsApp" is pressed there.
   window.addEventListener('click', function (e) {
     var a = e.target && e.target.closest ? e.target.closest('.lwa a.i.w') : null;
-    if (!a || typeof window.lmiQuick !== 'function') return;
+    if (!a || !window.lmiMsg || typeof window.lmiMsg.lead !== 'function') return;
     var row = rowOf(a); if (!row) return;
-    var q; try { q = window.lmiQuick(row); } catch (x) { return; }
-    if (!q) return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    if (q.pending || !q.go()) { if (window.lmiMsg) window.lmiMsg.lead(row); }   // earlier message not confirmed yet, or no number: open the writer
+    window.lmiMsg.lead(row);
   }, true);
   function titles() {
     if (typeof window.lmiQuick !== 'function') return;
     [].forEach.call(document.querySelectorAll('.lwa a.i.w'), function (a) {
       var row = rowOf(a), q = null; try { q = row ? window.lmiQuick(row) : null; } catch (x) {}
-      if (q) a.title = q.pending ? 'WhatsApp — confirm the last message first' : 'WhatsApp — ' + q.name;
+      if (q) a.title = q.pending ? 'Confirm the last message first' : 'Write message — next: ' + q.name;
     });
   }
   if (typeof ldDraw === 'function') { var _d = ldDraw; ldDraw = function () { _d.apply(this, arguments); titles(); }; }
