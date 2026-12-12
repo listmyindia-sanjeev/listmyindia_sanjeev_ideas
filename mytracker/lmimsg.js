@@ -278,6 +278,17 @@
   }
   function label(c) { if (!c) return '✍ Write message'; if (pend(c.key)) return '✍ Sent? Confirm'; var n = suggest(c); return c.last ? '✍ Next message: ' + serial(n) + nm(n) : '✍ Write message'; }
   function lastLine(c) { return c && c.last ? 'Last sent' + (c.last.date ? ' ' + c.last.date : '') + ' · ' + (c.last.saved ? 'saved IITF message' : c.last.offer ? 'Business listing offer' : STEP[c.last.step] || 'own message') : ''; }
+  // ── LMI-QUICK start (Leads list: green WhatsApp icon sends the next-stage message, 12 Dec 2026)
+  window.lmiQuick = function (row) {
+    var c = leadCtx(+row); if (!c) return null;
+    var k = suggest(c), to = num(c.mob), msg = compose(c, { kind: k, prof: c.prof, link: !c.onLmi });
+    var step = typeof k === 'number' ? k : (c.last ? c.last.step : 0); if (k === 'list') step = step || 1;
+    var p = { msg: msg, to: to, step: step, prof: c.prof, offer: k === 'list', d: iso() };
+    return { name: serial(k) + nm(k), pending: !!(pend(c.key) && pend(c.key).msg),
+      go: function () { if (!to) return false; openWa(p); pend(c.key, p); refresh(c); return true; } };
+  };
+  // ── LMI-QUICK end
+
   window.lmiMsg = { lead: function (row, opt) { open(leadCtx(+row, opt)); }, visitor: function (n) { open(iitfCtx(+n)); }, label: function (row) { return label(leadCtx(+row)); } };
 
   // ── Leads tab: button in the form and in the list
