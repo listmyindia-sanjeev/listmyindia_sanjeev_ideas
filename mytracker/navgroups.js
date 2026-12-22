@@ -9,9 +9,9 @@
     ['home', 'Home', ['overview']],
     ['fin', 'Finance', ['pnl', 'cash', 'plan', 'cto']],
     ['acc', 'Accounts & Tax', ['gst', 'pay', 'exp', 'recon']],
-    ['sales', 'Sales & Customers', ['leads', 'paid', 'fr', 'users', 'rates', 'iitf']],
+    ['sales', 'Sales & Customers', ['leads', 'cal', 'paid', 'fr', 'users', 'rates', 'iitf']],
     ['mkt', 'Marketing', ['funnel', 'posts']],
-    ['ops', 'Operations & IT', ['it', 'cal']]
+    ['ops', 'Operations & IT', ['it']]
   ];
   function has(id) { return TABS.some(function (t) { return t[0] === id; }); }
   function name(id) { var x = TABS.filter(function (t) { return t[0] === id; })[0]; return x ? x[1] : id; }
