@@ -9,7 +9,7 @@
     ['home', 'Home', ['overview']],
     ['fin', 'Finance', ['pnl', 'cash', 'plan', 'cto']],
     ['acc', 'Accounts & Tax', ['gst', 'pay', 'exp', 'recon']],
-    ['sales', 'Sales & Customers', ['leads', 'cal', 'paid', 'fr', 'users', 'rates', 'iitf']],
+    ['sales', 'Sales & Customers', ['leads', 'cal', 'paid', 'fr', 'users', 'rates', 'iitf', 'wacamp']],
     ['mkt', 'Marketing', ['funnel', 'posts']],
     ['ops', 'Operations & IT', ['it']]
   ];
