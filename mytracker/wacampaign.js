@@ -18,6 +18,7 @@
     ramp: [[3, 10], [7, 15], [9999, 25]],   // [up to campaign day, messages per day]: days 1-3 = 10, 4-7 = 15, then 25
     gapSec: [75, 150],                      // wait between two messages (seconds, random inside this range)
     window: [10, 19],                       // sensible sending hours, IST
+    newShare: 0.65,                         // each day: ~65% newest sign-ups, ~35% oldest (either side fills in if the other runs short)
     horizon: 60,                            // days planned ahead
     star: function (iso) { return iso >= '2027-01-01' ? 149 : 99; }   // LMI Star price: ₹99 till 31 Dec 2026, ₹149 from 1 Jan 2027 (Rate_Card) — CONFIRM
   };
@@ -91,14 +92,33 @@
       if (n.off) tally.off++; else if (n.wait) tally.wait++; else if (n.closed) tally.closed++; else if (n.done) tally.done++;
       else items.push({ u: u, id: n.id, due: n.due, prio: n.prio, label: n.label });
     });
-    items.sort(function (a, b) { return a.prio - b.prio || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || (a.u.joined < b.u.joined ? 1 : a.u.joined > b.u.joined ? -1 : 0); });
+    var byDue = function (a, b) { return a.prio - b.prio || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0); };
+    var newest = function (a, b) { return (a.u.joined < b.u.joined ? 1 : a.u.joined > b.u.joined ? -1 : 0); };
+    var oldest = function (a, b) { return -newest(a, b); };
     var used = {}; used[today] = W.d.sentToday;
-    items.forEach(function (it) {
-      var d = maxD(it.due, today), k = 0;
-      while (k < CFG.horizon) { if ((used[d] || 0) < capFor(d)) break; d = addD(d, 1); k++; }
-      it.day = k >= CFG.horizon ? '' : d; if (it.day) used[it.day] = (used[it.day] || 0) + 1;
-      it.late = it.due < today;
-    });
+    var left = items.slice();
+    for (var k = 0; k < CFG.horizon && left.length; k++) {
+      var d = addD(today, k), room = capFor(d) - (used[d] || 0); if (room <= 0) continue;
+      var due = left.filter(function (it) { return it.due <= d; });
+      var pick = due.filter(function (it) { return it.prio < 2; }).sort(byDue).slice(0, room);      // follow-ups of people already in conversation go first
+      room -= pick.length;
+      if (room > 0) {
+        var first = due.filter(function (it) { return it.prio >= 2; });
+        var nNew = Math.round(room * CFG.newShare);
+        var a = first.slice().sort(newest).slice(0, nNew), taken = {};
+        a.forEach(function (it) { taken[it.u.uid] = 1; });
+        var b = first.filter(function (it) { return !taken[it.u.uid]; }).sort(oldest).slice(0, room - a.length);   // old side, plus whatever the new side could not fill
+        b.forEach(function (it) { taken[it.u.uid] = 1; });
+        var c = first.filter(function (it) { return !taken[it.u.uid]; }).sort(newest).slice(0, room - a.length - b.length);   // old side was short: more new
+        pick = pick.concat(a, b, c);
+      }
+      pick.forEach(function (it) { it.day = d; it.late = it.due < today; it.mix = it.prio >= 2 ? '' : 'f'; });
+      used[d] = (used[d] || 0) + pick.length;
+      var ids = {}; pick.forEach(function (it) { ids[it.u.uid + '|' + it.id] = 1; });
+      left = left.filter(function (it) { return !ids[it.u.uid + '|' + it.id]; });
+    }
+    left.forEach(function (it) { it.day = ''; it.late = it.due < today; });
+    items.sort(function (a, b) { return (a.day || '9999') < (b.day || '9999') ? -1 : (a.day || '9999') > (b.day || '9999') ? 1 : byDue(a, b); });
     W.plan = { items: items, tally: tally, used: used };
   }
 
@@ -162,6 +182,7 @@
   var css = document.createElement('style');
   css.textContent =
     '.wcbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}.wcb{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 14px;font:600 12.5px Poppins,system-ui,sans-serif;cursor:pointer;color:var(--ink)}' +
+    '.wcreg{display:flex;flex-direction:column;align-items:flex-end;min-width:64px;font-size:13px;line-height:1.2;margin-left:auto;padding:0 10px;text-align:right}.wcreg small{font:500 10px Poppins,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.3px}' +
     '.wcne{cursor:text;border-bottom:1px dashed #b9c3d6}.wcpen{font-style:normal;font-size:11px;color:var(--mute);margin-left:2px}.wcne:hover .wcpen{color:var(--blue)}.wcni{font:600 14px Poppins,sans-serif;border:1.5px solid var(--blue);border-radius:8px;padding:4px 8px;width:170px;max-width:55vw}.wcnok,.wcnno{border:0;border-radius:50%;width:26px;height:26px;margin-left:5px;font-size:14px;font-weight:700;cursor:pointer;vertical-align:middle}.wcnok{background:#128C4B;color:#fff}.wcnno{background:#eee;color:#555}' +
     '.wcb:hover,.wcb.on{border-color:var(--blue);color:var(--blue)}.wcb:disabled{opacity:.55;cursor:default}.wcb.pri{background:#128C4B;border-color:#128C4B;color:#fff}.wcb.bad{color:#B3261E;border-color:#F2B8B5}' +
     '.wcl{display:flex;flex-direction:column;gap:8px}.wcr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;gap:10px;align-items:center;flex-wrap:wrap}' +
@@ -212,6 +233,7 @@
     if (n.done) return '<span class="wcp y">Sequence complete</span>';
     return '<span class="wcp g">Not contacted yet</span>';
   }
+  function regCol(u) { return '<div class="wcreg"><small>Registered</small><b>' + fD(u.joined) + '</b></div>'; }
   function nameEd(u, nm) {
     return '<span class="wcne" data-u="' + E(u.uid) + '" title="Click to change the name" onclick="WAC.editName(\'' + E(u.uid) + '\')">' + E(nm) + ' <i class="wcpen">✎</i></span>';
   }
@@ -236,7 +258,7 @@
     var u = it.u, nm = firstName(u.name) || ('User ' + u.mobile.slice(-4));
     return '<div class="wcr' + (it.late && it.day === W.d.today ? ' late' : '') + '"><div class="wcm"><div class="wcn">' + nameEd(u, nm) + ' <span style="font-weight:500;color:var(--mute)">· ' + E(u.mobile) + '</span></div>' +
       '<div class="wcs">' + segChip(u.seg) + statusChip(u) + 'Step ' + stepNo(u.seg, it.id) + ' of ' + SEQ[u.seg].length + ' · <b>' + E(it.label) + '</b>' +
-      (u.biz && u.biz.name ? ' · ' + E(u.biz.name) : '') + (showDay ? '' : (it.late && it.day === W.d.today ? ' · <b style="color:#8A5A00">was due ' + fD(it.due) + '</b>' : '')) + '</div></div>' +
+      (u.biz && u.biz.name ? ' · ' + E(u.biz.name) : '') + (showDay ? '' : (it.late && it.day === W.d.today ? ' · <b style="color:#8A5A00">was due ' + fD(it.due) + '</b>' : '')) + '</div></div>' + regCol(u) +
       '<button class="wcb pri" onclick="WAC.open(\'' + E(u.uid) + '\',\'' + it.id + '\')">Message</button></div>';
   }
   function vToday() {
@@ -258,7 +280,7 @@
     if (!ks.length) return card('Next 7 days', '<div class="note">Nothing planned yet.</div>');
     ks.forEach(function (k) { h += '<div class="wcday">' + fDW(k) + ' <small>' + days[k].length + ' message' + (days[k].length === 1 ? '' : 's') + ' (limit ' + capFor(k) + ')</small></div><div class="wcl">' + days[k].map(function (i) { return row(i, true); }).join('') + '</div>'; });
     var more = W.plan.items.filter(function (i) { return i.day && i.day > ks[ks.length - 1]; }).length;
-    return card('Next 7 days', h + (more ? '<div class="note" style="margin-top:10px">+ ' + more + ' more after that. Follow-ups appear only after the earlier message is marked sent (and YES received).</div>' : ''), 'Planned automatically: oldest follow-ups first, then new sign-ups (newest first), never above the daily limit.');
+    return card('Next 7 days', h + (more ? '<div class="note" style="margin-top:10px">+ ' + more + ' more after that. Follow-ups appear only after the earlier message is marked sent (and YES received).</div>' : ''), 'Planned automatically: follow-ups first, then each day is about ' + Math.round(CFG.newShare * 100) + '% newest sign-ups and ' + Math.round(100 - CFG.newShare * 100) + '% oldest — if one side runs short the other fills in. Never above the daily limit.');
   }
   function vStages() {
     var R = W.d.rows, P = W.plan, segs = ['N', 'F', 'P'];
@@ -300,7 +322,7 @@
     var body = R.slice(0, 80).map(function (u) {
       var n = u.next || {}, nm = firstName(u.name) || ('User ' + u.mobile.slice(-4)), it = n.id ? { u: u, id: n.id, label: n.label } : null;
       return '<div class="wcr"><div class="wcm"><div class="wcn">' + nameEd(u, nm) + ' <span style="font-weight:500;color:var(--mute)">· ' + E(u.mobile) + '</span></div><div class="wcs">' + segChip(u.seg) + statusChip(u) +
-        'joined ' + fD(u.joined) + (u.st && u.st.lastSent ? ' · last sent ' + fD(u.st.lastSent) : '') + (n.id ? ' · next: ' + E(n.label) : '') + (u.st && u.st.notes ? ' · 📝 ' + E(u.st.notes) : '') + '</div></div>' +
+        '' + (u.st && u.st.lastSent ? ' · last sent ' + fD(u.st.lastSent) : '') + (n.id ? ' · next: ' + E(n.label) : '') + (u.st && u.st.notes ? ' · 📝 ' + E(u.st.notes) : '') + '</div></div>' + regCol(u) +
         '<button class="wcb" onclick="WAC.open(\'' + E(u.uid) + '\',\'' + (n.id || '') + '\')">Open</button></div>';
     }).join('');
     return card('Everyone (' + R.length + ')', h + '<div class="wcl">' + (body || '<div class="note">No one matches.</div>') + '</div>' + (R.length > 80 ? '<div class="note" style="margin-top:8px">Showing 80 — narrow with search or filters.</div>' : ''));
