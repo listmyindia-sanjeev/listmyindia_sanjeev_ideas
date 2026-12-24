@@ -3225,6 +3225,18 @@
   mbhlDraw();
 
 
+  // ---- rotate (used by the simple "Add my photo" editor) ----
+  document.addEventListener('mbhl-rotate', function(ev){
+    if (!mbhlPhotoImg) return;
+    var dir = (ev.detail || 90), im = mbhlPhotoImg, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+    var k = Math.min(1, 2000 / Math.max(w, h)), sw = Math.round(w * k), sh = Math.round(h * k);
+    var c = document.createElement('canvas'); c.width = sh; c.height = sw;
+    var x = c.getContext('2d'); x.translate(sh / 2, sw / 2); x.rotate(dir * Math.PI / 180); x.drawImage(im, -sw / 2, -sh / 2, sw, sh);
+    var n = new Image();
+    n.onload = function(){ mbhlPhotoImg = n; mbhlUsingDefaultPhoto = false; mbhlPhotoZoom = 1; mbhlPhotoOffFracX = 0; mbhlPhotoOffFracY = 0; mbhlZoomSlider.value = 100; mbhlDraw(); };
+    n.src = c.toDataURL('image/jpeg', 0.92);
+  });
+
   // ---- tab switching ----
   var toolTabButtons = document.querySelectorAll('.tool-tab');
   function switchTool(name){
@@ -3284,14 +3296,43 @@
 (function(){
   function $(i){return document.getElementById(i);}
   function fire(el){el.dispatchEvent(new Event('input',{bubbles:true}));}
+  function buildUi(){
+    var pin=$('mbhlArtifactPin'), inp=$('mbhlPhoto'), wrap=$('mbhlPhotoAdjustWrap');
+    var fld=inp.closest('.field'); fld.classList.remove('mbhl-simple-hide'); fld.style.cssText='position:absolute;left:-9999px;top:0;width:1px;height:1px;overflow:hidden';
+    var st=document.createElement('style'); st.textContent='.mbhl-add{margin:14px 0 4px}.mbhl-add .big{width:100%;font:700 16px system-ui,sans-serif;padding:14px;border-radius:14px;border:0;background:#0046BF;color:#fff;cursor:pointer}.mbhl-opts{display:none;gap:8px;margin-top:10px}.mbhl-opts.on{display:flex}.mbhl-opts button{flex:1;font:600 15px system-ui,sans-serif;padding:12px 8px;border-radius:12px;border:1px solid #c9d3ea;background:#fff;color:#05132D;cursor:pointer}.mbhl-edit{display:none;margin-top:10px}.mbhl-edit.on{display:block}.mbhl-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.mbhl-tools button{flex:1;min-width:44%;font:600 14px system-ui,sans-serif;padding:10px 6px;border-radius:12px;border:1px solid #c9d3ea;background:#fff;color:#05132D;cursor:pointer}#mbhlPhotoAdjustWrap.mbhl-edit-hide{display:none!important}';
+    document.head.appendChild(st);
+    var box=document.createElement('div'); box.className='mbhl-add';
+    box.innerHTML='<button type="button" class="big" id="mbhlAddBtn">📷 Add my photo</button>'+
+      '<div class="mbhl-opts" id="mbhlOpts"><button type="button" id="mbhlCam">📸 Take a photo</button><button type="button" id="mbhlGal">🖼️ Choose from gallery</button></div>'+
+      '<div class="mbhl-edit" id="mbhlEdit"><div class="hint" style="font-size:13px;color:#5B6478">Drag the photo to move it, use zoom to crop, rotate if needed.</div><div class="mbhl-tools"><button type="button" data-a="zi">➕ Zoom in</button><button type="button" data-a="zo">➖ Zoom out</button><button type="button" data-a="rl">⟲ Rotate left</button><button type="button" data-a="rr">⟳ Rotate right</button></div></div>';
+    pin.parentNode.insertBefore(box,pin.nextSibling);
+    if(wrap) wrap.classList.add('mbhl-edit-hide');
+    $('mbhlAddBtn').onclick=function(){ $('mbhlOpts').classList.toggle('on'); };
+    $('mbhlCam').onclick=function(){ inp.setAttribute('capture','user'); inp.value=''; inp.click(); };
+    $('mbhlGal').onclick=function(){ inp.removeAttribute('capture'); inp.value=''; inp.click(); };
+    inp.addEventListener('change',function(){
+      if(!inp.files||!inp.files.length) return;
+      $('mbhlOpts').classList.remove('on'); $('mbhlEdit').classList.add('on'); if(wrap){wrap.classList.remove('mbhl-edit-hide');}
+      $('mbhlAddBtn').textContent='📷 Change my photo';
+    });
+    $('mbhlEdit').addEventListener('click',function(ev){
+      var a=ev.target.getAttribute&&ev.target.getAttribute('data-a'); if(!a) return;
+      var z=$('mbhlZoomSlider');
+      if(a==='zi'||a==='zo'){ z.value=Math.max(100,Math.min(300,(+z.value)+(a==='zi'?20:-20))); z.dispatchEvent(new Event('input',{bubbles:true})); }
+      else document.dispatchEvent(new CustomEvent('mbhl-rotate',{detail:a==='rl'?-90:90}));
+    });
+    var dl=$('mbhlDownloadBtn'), sh=$('mbhlShareBtn'); if(dl) dl.textContent='⬇ Create my poster'; if(sh) sh.textContent='Share my poster';
+    var cap=document.querySelector('#mbhlArtifactPin .preview-caption'); if(cap) cap.style.display='none';
+  }
   function go(){
     try{ $('tabBtnMbhl').click(); }catch(e){}
+    try{ buildUi(); }catch(e){}
     try{
       ['mbhlBizLogo','mbhlBizLink','mbhlBizName','mbhlBizCategory','mbhlOwnerName','mbhlState','mbhlDistrict','mbhlPin'].forEach(function(id){var e=$(id);var f=e&&e.closest('.field');if(f)f.classList.add('mbhl-simple-hide');});
       var ph=$('mbhlPhoto').closest('.field'); ph.classList.remove('mbhl-field-required'); var lb=ph.querySelector('label'); if(lb) lb.textContent='Want your own photo on the badge? (optional)';
       var hh=ph.querySelector('.hint'); if(hh) hh.textContent='Add your photo here, or just use the badge as it is. Your photo stays in your browser.';
       var aw=$('mbhlPhotoAdjustWrap'); if(aw){ var hs=aw.querySelectorAll('.hint'); if(hs[1]) hs[1].classList.add('mbhl-simple-hide'); var ac=aw.querySelectorAll('.mbhl-adjust-actions'); if(ac[1]) ac[1].classList.add('mbhl-simple-hide'); }
-      var cap=document.querySelector('#mbhlArtifactPin .preview-caption'); if(cap) cap.textContent='Tap Download or Share below. Add your own photo only if you want to.';
+      var cap=document.querySelector('#mbhlArtifactPin .preview-caption'); if(cap) cap.textContent='Your poster is ready — tap Create my poster below. Or add your own photo first.';
       cap&&(cap.style.display='block');
     }catch(e){}
     var q=new URLSearchParams(location.search), u=q.get('u')||'', n=q.get('n')||'';
