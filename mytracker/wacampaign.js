@@ -315,17 +315,17 @@
       if (q && [u.name, u.mobile, u.ref, u.pins, u.biz && u.biz.name].join(' ').toLowerCase().indexOf(q) < 0) return false;
       return true;
     }).sort(function (a, b) { return a.joined < b.joined ? 1 : -1; });
-    var sel = function (id, val, opts) { return '<select class="wcin" style="min-width:0" onchange="WAC.' + id + '=this.value;WAC.redraw()">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join('') + '</select>'; };
-    var h = '<div class="wcbar"><input class="wcin" id="wcq" type="search" placeholder="Search name, phone, referral code, PIN…" value="' + E(W.q) + '" oninput="WAC.q=this.value;WAC.redraw(1)">' +
+    var sel = function (id, val, opts) { return '<select class="wcin" style="min-width:0" onchange="WAC.' + id + '=this.value;WAC.lim=80;WAC.redraw()">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join('') + '</select>'; };
+    var h = '<div class="wcbar"><input class="wcin" id="wcq" type="search" placeholder="Search name, phone, referral code, PIN…" value="' + E(W.q) + '" oninput="WAC.q=this.value;WAC.lim=80;WAC.redraw(1)">' +
       sel('fseg', W.fseg, [['', 'All stages'], ['N', SEG.N], ['F', SEG.F], ['P', SEG.P]]) +
       sel('fst', W.fst, [['', 'Any status'], ['new', 'Not contacted'], ['wait', 'Awaiting reply'], ['yes', 'Said YES'], ['reply', 'Replied'], ['stop', 'STOP / invalid']]) + '</div>';
-    var body = R.slice(0, 80).map(function (u) {
+    var lim = W.lim || 80, body = R.slice(0, lim).map(function (u) {
       var n = u.next || {}, nm = firstName(u.name) || ('User ' + u.mobile.slice(-4)), it = n.id ? { u: u, id: n.id, label: n.label } : null;
       return '<div class="wcr"><div class="wcm"><div class="wcn">' + nameEd(u, nm) + ' <span style="font-weight:500;color:var(--mute)">· ' + E(u.mobile) + '</span></div><div class="wcs">' + segChip(u.seg) + statusChip(u) +
         '' + (u.st && u.st.lastSent ? ' · last sent ' + fD(u.st.lastSent) : '') + (n.id ? ' · next: ' + E(n.label) : '') + (u.st && u.st.notes ? ' · 📝 ' + E(u.st.notes) : '') + '</div></div>' + regCol(u) +
         '<button class="wcb" onclick="WAC.open(\'' + E(u.uid) + '\',\'' + (n.id || '') + '\')">Open</button></div>';
     }).join('');
-    return card('Everyone (' + R.length + ')', h + '<div class="wcl">' + (body || '<div class="note">No one matches.</div>') + '</div>' + (R.length > 80 ? '<div class="note" style="margin-top:8px">Showing 80 — narrow with search or filters.</div>' : ''));
+    return card('Everyone (' + R.length + ')', h + '<div class="wcl">' + (body || '<div class="note">No one matches.</div>') + '</div>' + (R.length > lim ? '<div class="wcbar" style="margin-top:10px"><span class="note">Showing ' + lim + ' of ' + R.length + '</span><button class="wcb" onclick="WAC.lim=' + (lim + 100) + ';WAC.redraw()">Show 100 more</button><button class="wcb" onclick="WAC.lim=' + R.length + ';WAC.redraw()">Show all ' + R.length + '</button></div>' : ''));
   }
   function vRules() {
     var li = function (a) { return '<ul class="wcrules">' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; };
