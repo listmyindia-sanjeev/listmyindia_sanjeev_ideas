@@ -67,34 +67,34 @@ footer a{color:var(--blue)}
     <div class="hint">If you add it, people who list their business from your message earn you referral points.</div>
   </div>
 
+  <div class="card" id="badgeCard">
+    <h2>2 · Your face or photo</h2>
+    <div class="hint" style="margin:-4px 0 10px">Pick a face you like, or add your own photo. It appears on your poster, story and post below.</div>
+    <iframe id="badgeFrame" title="Photo badge" style="width:100%;border:0;min-height:760px;display:none" loading="lazy"></iframe>
+    <div id="badgeWait" class="hint">Paste your business link above — the badge maker opens here.</div>
+  </div>
+
   <div class="grid">
     <div class="card prev">
-      <h2>2 · Story / WhatsApp status</h2>
+      <h2>3 · Story / WhatsApp status</h2>
       <canvas id="story" width="1080" height="1920"></canvas>
       <div class="btns"><button class="pri" onclick="dl('story')">⬇ Download</button><button onclick="share('story')">Share…</button></div>
     </div>
     <div class="card prev sq">
-      <h2>3 · Post (Instagram / Facebook)</h2>
+      <h2>4 · Post (Instagram / Facebook)</h2>
       <canvas id="post" width="1080" height="1080"></canvas>
       <div class="btns"><button class="pri" onclick="dl('post')">⬇ Download</button><button onclick="share('post')">Share…</button></div>
     </div>
   </div>
 
   <div class="card">
-    <h2>4 · Message for WhatsApp groups and customers</h2>
+    <h2>5 · Message for WhatsApp groups and customers</h2>
     <div class="tabs" id="langs"></div>
     <textarea id="msg"></textarea>
     <div class="btns" style="justify-content:flex-start;margin-top:8px">
       <a class="btn wa" id="walink" target="_blank" rel="noopener">Send on WhatsApp</a>
       <button onclick="copyMsg()">Copy message</button>
     </div>
-  </div>
-
-  <div class="card" id="badgeCard">
-    <h2>5 · Badge with your own photo</h2>
-    <div class="hint" style="margin:-4px 0 10px">Your business name, area and PIN are already filled in. Upload your photo, then download or share your "Mai Bhi Hoon Listed" badge.</div>
-    <iframe id="badgeFrame" title="Photo badge" style="width:100%;border:0;min-height:760px;display:none" loading="lazy"></iframe>
-    <div id="badgeWait" class="hint">Paste your business link above — the badge maker opens here.</div>
   </div>
 
   <div class="card">
@@ -104,7 +104,7 @@ footer a{color:var(--blue)}
       <li>Send the <b>message</b> to your society and shop WhatsApp groups.</li>
       <li>Print the <b>post</b> and stick it at your counter: customers scan the code to open your page.</li>
       <li>Ask happy customers to open your page and leave a review.</li>
-      <li>Add your own photo in the <b>badge maker</b> above and share it too — people trust a real face.</li>
+      <li>Make your <b>poster</b> in step 2 and share it too — people trust a real face.</li>
     </ol>
   </div>
 </main>
@@ -112,6 +112,7 @@ footer a{color:var(--blue)}
 <div id="qrbox"></div>
 <div class="toast" id="toast"></div>
 
+<script src="faces.js"></script>
 <script>
 var LOGO = new Image(); LOGO.src = document.querySelector('header img').src;
 var S = { url: '', name: '', pin: '', area: '', ref: '' };
@@ -189,30 +190,77 @@ function qrBlock(c, cx, y, size) {
   if (q) c.drawImage(q, cx - size / 2, y, size, size);
 }
 
+/* LMI_V2_CARDS — photo-style cards (24 Dec 2026) */
+var FACEI = 0, FACEIMG = null, FACEOWN = null, FIMGS = [];
+(window.LMI_FACES || []).forEach(function (u, i) { var im = new Image(); im.onload = function () { if (!FACEOWN && i === FACEI) { drawStory(); drawPost(); } }; im.src = u; FIMGS.push(im); });
+function curFace() { if (FACEOWN && FACEOWN.complete) return FACEOWN; var im = FIMGS[FACEI]; return im && im.complete && im.naturalWidth ? im : null; }
+function seeded(n) { var x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); }
+function paper(c, W, H) {
+  var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#FFF3DF'); g.addColorStop(.5, '#FFFCF6'); g.addColorStop(1, '#EEF7EC'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  var r1 = c.createRadialGradient(W * .15, H * .05, 0, W * .15, H * .05, W * .9); r1.addColorStop(0, 'rgba(255,153,51,.30)'); r1.addColorStop(1, 'rgba(255,153,51,0)'); c.fillStyle = r1; c.fillRect(0, 0, W, H);
+  var r2 = c.createRadialGradient(W * .9, H * .98, 0, W * .9, H * .98, W * .9); r2.addColorStop(0, 'rgba(19,136,8,.26)'); r2.addColorStop(1, 'rgba(19,136,8,0)'); c.fillStyle = r2; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#05132D'; for (var i = 0; i < 5000; i++) { c.globalAlpha = .025 + seeded(i + 7) * .03; c.fillRect(seeded(i) * W, seeded(i + 3000) * H, 2, 2); } c.globalAlpha = 1;
+  var b = 12; c.fillStyle = '#FF9933'; c.fillRect(0, 0, W, b); c.fillStyle = '#FFFFFF'; c.fillRect(0, b, W, b); c.fillStyle = '#138808'; c.fillRect(0, 2 * b, W, b);
+}
+function logoPlate(c, cx, y, w) {
+  var h = LOGO.complete ? w * LOGO.height / LOGO.width : w * .22, pad = 26;
+  c.save(); c.shadowColor = 'rgba(5,19,45,.35)'; c.shadowBlur = 24; c.shadowOffsetY = 8; c.fillStyle = '#05132D'; rr(c, cx - w / 2 - pad, y - pad * .7, w + pad * 2, h + pad * 1.4, 30); c.fill(); c.restore();
+  logo(c, cx, y, w);
+}
+function faceFrame(c, cx, cy, r) {
+  c.save(); c.shadowColor = 'rgba(5,19,45,.40)'; c.shadowBlur = 50; c.shadowOffsetY = 20; c.fillStyle = '#138808'; c.beginPath(); c.arc(cx, cy, r + 34, 0, 7); c.fill(); c.restore();
+  c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(cx, cy, r + 22, 0, 7); c.fill();
+  c.fillStyle = '#FF9933'; c.beginPath(); c.arc(cx, cy, r + 10, 0, 7); c.fill();
+  c.save(); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.clip();
+  var im = curFace(); c.fillStyle = '#FFF3DF'; c.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  if (im) { var iw = im.naturalWidth, ih = im.naturalHeight, k = Math.max(2 * r / iw, 2 * r / ih); c.drawImage(im, cx - iw * k / 2, cy - ih * k / 2, iw * k, ih * k); }
+  c.restore();
+  c.strokeStyle = 'rgba(5,19,45,.25)'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke();
+}
+function nameCard2(c, x, y, w, h, nameMax) {
+  c.save(); c.shadowColor = 'rgba(5,19,45,.28)'; c.shadowBlur = 36; c.shadowOffsetY = 14; c.fillStyle = '#fff'; rr(c, x, y, w, h, 34); c.fill(); c.restore();
+  c.fillStyle = '#FF9933'; rr(c, x + 40, y + 16, w - 80, 6, 3); c.fill();
+  var nm = S.name || 'Your Business Name';
+  c.fillStyle = '#05132D'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  var s = fit(c, nm, '800', nameMax, w - 80, 44), lines = [nm];
+  if (s <= 46) { for (s = Math.min(nameMax, 64); s >= 40; s -= 2) { c.font = '800 ' + s + 'px Poppins, sans-serif'; lines = wrap(c, nm, w - 80); if (lines.length <= 2) break; } if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] += '…'; } }
+  var lh = s * 1.15, top = y + h / 2 - 20 - (lines.length - 1) * lh / 2;
+  lines.forEach(function (l, i) { c.fillText(l, x + w / 2, top + i * lh); });
+  c.font = '600 32px Poppins, sans-serif'; c.fillStyle = '#0046BF';
+  var sub = [S.area, S.pin ? 'PIN ' + S.pin : ''].filter(String).join(' · ') || 'Listed on List My India™';
+  c.fillText(sub, x + w / 2, top + (lines.length - 1) * lh + s * 0.55 + 38);
+}
+function footBand(c, W, y, H, big) {
+  c.fillStyle = '#05132D'; c.fillRect(0, y, W, H - y);
+  c.fillStyle = '#FF9933'; c.fillRect(0, y, W, 6); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.fillStyle = '#FCED22'; c.font = '700 ' + big + 'px Poppins, sans-serif'; c.fillText('www.listmyindia.com', W / 2, y + (H - y) * .55);
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '500 ' + Math.round(big * .66) + 'px Poppins, sans-serif'; c.fillText('Each pincode. Every business.', W / 2, y + (H - y) * .88);
+}
 function drawStory() {
-  var cv = $('story'), c = cv.getContext('2d'), W = 1080, H = 1920; bg(c, W, H);
-  logo(c, W / 2, 120, 600);
+  var cv = $('story'), c = cv.getContext('2d'), W = 1080, H = 1920; paper(c, W, H);
+  logoPlate(c, W / 2, 96, 560);
+  faceFrame(c, W / 2, 590, 270);
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  c.fillStyle = '#fff'; c.font = '700 74px Poppins, sans-serif'; c.fillText('Haan,', W / 2, 420);
-  c.fillStyle = '#FCED22'; c.font = '800 116px Poppins, sans-serif'; c.fillText('Mai Bhi Hoon', W / 2, 545); c.fillText('Listed!', W / 2, 670);
-  c.fillStyle = '#fff'; c.font = '500 40px Poppins, sans-serif'; c.fillText('Find us on List My India™', W / 2, 750);
-  nameCard(c, 90, 810, 900, 300, 76);
-  qrBlock(c, W / 2, 1200, 380);
-  c.fillStyle = '#fff'; c.font = '600 40px Poppins, sans-serif'; c.fillText('Scan to call us & leave a review', W / 2, 1680);
-  c.fillStyle = '#FCED22'; c.font = '700 44px Poppins, sans-serif'; c.fillText('www.listmyindia.com', W / 2, 1790);
-  c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '500 30px Poppins, sans-serif'; c.fillText('Each pincode. Every business.', W / 2, 1850);
+  c.fillStyle = '#05132D'; c.font = '700 66px Poppins, sans-serif'; c.fillText('Haan,', W / 2, 1000);
+  c.fillStyle = '#05132D'; c.font = '800 104px Poppins, sans-serif'; c.fillText('Mai Bhi Hoon', W / 2, 1110);
+  c.fillStyle = '#138808'; c.fillText('Listed!', W / 2, 1220);
+  nameCard2(c, 90, 1270, 900, 250, 70);
+  qrBlock(c, W / 2 - 240, 1556, 180);
+  c.textAlign = 'left'; c.fillStyle = '#05132D'; c.font = '700 40px Poppins, sans-serif'; c.fillText('Scan to call us', W / 2 - 110, 1630); c.fillText('& leave a review', W / 2 - 110, 1684);
+  footBand(c, W, 1780, H, 44);
 }
 function drawPost() {
-  var cv = $('post'), c = cv.getContext('2d'), W = 1080, H = 1080; bg(c, W, H);
-  logo(c, 300, 90, 420);
+  var cv = $('post'), c = cv.getContext('2d'), W = 1080, H = 1080; paper(c, W, H);
+  logoPlate(c, 300, 70, 380);
+  faceFrame(c, 270, 440, 175);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  c.fillStyle = '#fff'; c.font = '700 54px Poppins, sans-serif'; c.fillText('Haan,', 90, 300);
-  c.fillStyle = '#FCED22'; c.font = '800 88px Poppins, sans-serif'; c.fillText('Mai Bhi Hoon', 90, 395); c.fillText('Listed!', 90, 490);
-  qrBlock(c, 850, 250, 240);
-  c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = '600 26px Poppins, sans-serif'; c.fillText('Scan to visit us', 850, 560);
-  nameCard(c, 90, 620, 900, 260, 66);
-  c.fillStyle = '#FCED22'; c.font = '700 40px Poppins, sans-serif'; c.fillText('www.listmyindia.com', W / 2, 970);
-  c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '500 26px Poppins, sans-serif'; c.fillText('Each pincode. Every business.', W / 2, 1020);
+  c.fillStyle = '#05132D'; c.font = '700 48px Poppins, sans-serif'; c.fillText('Haan,', 540, 290);
+  c.font = '800 72px Poppins, sans-serif'; c.fillText('Mai Bhi Hoon', 540, 372);
+  c.fillStyle = '#138808'; c.fillText('Listed!', 540, 458);
+  qrBlock(c, 650, 520, 150);
+  c.textAlign = 'left'; c.fillStyle = '#05132D'; c.font = '700 30px Poppins, sans-serif'; c.fillText('Scan to', 765, 580); c.fillText('visit us', 765, 620);
+  nameCard2(c, 60, 740, 960, 190, 58);
+  footBand(c, W, 980, H, 36);
 }
 function redraw() { drawStory(); drawPost(); fillMsg(); }
 
@@ -266,6 +314,7 @@ function setBadge() {
   }, 700);
 }
 window.addEventListener('message', function (e) { var d = e.data; if (d && d.lmiQrToolHeight && $('badgeFrame')) $('badgeFrame').style.height = Math.max(760, d.lmiQrToolHeight + 8) + 'px'; });
+window.addEventListener('message', function (e) { var d = e.data; if (!d) return; if (typeof d.lmiFace === 'number') { FACEI = d.lmiFace; FACEOWN = null; drawStory(); drawPost(); } if (d.lmiOwn) { var im = new Image(); im.onload = function () { FACEOWN = im; drawStory(); drawPost(); }; im.src = d.lmiOwn; } });
 </script>
 </body>
 </html>
