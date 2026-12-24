@@ -193,7 +193,7 @@
   function save(uid, act, extra, done) {
     var u = byUid(uid), p = { uid: uid, act: act, name: u.name, mobile: u.mobile, seg: u.seg };
     for (var k in (extra || {})) p[k] = extra[k];
-    call('waCampSave', p, function (x) { u.st = x.st; W.d.sentToday = x.sentToday; buildPlan(); if (done) done(); if (TAB === 'wacamp') render(); },
+    call('waCampSave', p, function (x) { u.st = x.st; if (x.st && x.st.wname) { u.regName = u.regName || u.name; u.name = x.st.wname; u.nameFrom = 'typed'; } else if (act === 'setname' && u.regName) { u.name = u.regName; u.nameFrom = ''; } W.d.sentToday = x.sentToday; buildPlan(); if (done) done(); if (TAB === 'wacamp') render(); },
       function (m) { toast(m, 1); });
   }
 
@@ -343,7 +343,7 @@
       '<button class="wcb bad" onclick="WAC.act(\'' + E(uid) + '\',\'stop\')">🛑 STOP / not interested</button><button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'invalid\')">Not on WhatsApp</button>' +
       (/^(Paused|Replied|Not on)/.test(s.status || '') ? '<button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'resume\')">▶ Resume</button>' : '<button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'pause\')">⏸ Pause</button>') +
       (s.steps ? '<button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'undo\')">↩ Undo last “sent”</button>' : '') +
-      '<button class="wcb" onclick="WAC.note(\'' + E(uid) + '\')">📝 Note</button></div>' + (s.notes ? '<div class="wcnote">📝 ' + E(s.notes) + '</div>' : '') + '</div>';
+      '<button class="wcb" onclick="WAC.setName(\'' + E(uid) + '\')">✏️ Set name</button><button class="wcb" onclick="WAC.note(\'' + E(uid) + '\')">📝 Note</button></div>' + (s.notes ? '<div class="wcnote">📝 ' + E(s.notes) + '</div>' : '') + '</div>';
     host.addEventListener('click', function (e) { if (e.target === host) W.close(); });
     W.close(); document.body.appendChild(host); W.sel = { uid: uid, id: id };
   };
@@ -369,6 +369,11 @@
   W.act = function (uid, act) {
     if (act === 'stop' && !confirm('Mark as STOP? This person will never be queued again.')) return;
     save(uid, act, {}, function () { toast({ yes: 'Saved: said YES — next message is queued', stop: 'Saved: STOP — will not be contacted', replied: 'Saved: you will handle this one', invalid: 'Saved: not on WhatsApp', pause: 'Paused', resume: 'Resumed', undo: 'Last “sent” undone' }[act] || 'Saved ✓'); W.close(); });
+  };
+  W.setName = function (uid) {
+    var u = byUid(uid), v = prompt('Name this person uses on WhatsApp (leave empty to go back to the registered name)', (u.st && u.st.wname) || (u.nameFrom === 'typed' ? u.name : ''));
+    if (v === null) return;
+    save(uid, 'setname', { wname: String(v).trim() }, function () { toast('Name saved ✓ — messages and the contact will use it'); W.close(); });
   };
   W.note = function (uid) {
     var u = byUid(uid), v = prompt('Note for ' + (firstName(u.name) || u.mobile), (u.st && u.st.notes) || ''); if (v === null) return;
