@@ -162,6 +162,7 @@
   var css = document.createElement('style');
   css.textContent =
     '.wcbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}.wcb{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 14px;font:600 12.5px Poppins,system-ui,sans-serif;cursor:pointer;color:var(--ink)}' +
+    '.wcne{cursor:text;border-bottom:1px dashed #b9c3d6}.wcpen{font-style:normal;font-size:11px;color:var(--mute);margin-left:2px}.wcne:hover .wcpen{color:var(--blue)}.wcni{font:600 14px Poppins,sans-serif;border:1.5px solid var(--blue);border-radius:8px;padding:4px 8px;width:170px;max-width:55vw}.wcnok,.wcnno{border:0;border-radius:50%;width:26px;height:26px;margin-left:5px;font-size:14px;font-weight:700;cursor:pointer;vertical-align:middle}.wcnok{background:#128C4B;color:#fff}.wcnno{background:#eee;color:#555}' +
     '.wcb:hover,.wcb.on{border-color:var(--blue);color:var(--blue)}.wcb:disabled{opacity:.55;cursor:default}.wcb.pri{background:#128C4B;border-color:#128C4B;color:#fff}.wcb.bad{color:#B3261E;border-color:#F2B8B5}' +
     '.wcl{display:flex;flex-direction:column;gap:8px}.wcr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:flex;gap:10px;align-items:center;flex-wrap:wrap}' +
     '.wcr.late{border-color:#F2D58B;background:#FFFBF0}.wcm{flex:1;min-width:200px}.wcn{font-weight:700;color:var(--ink);font-size:14px}.wcs{font-size:12px;color:var(--mute);margin-top:2px}' +
@@ -211,9 +212,29 @@
     if (n.done) return '<span class="wcp y">Sequence complete</span>';
     return '<span class="wcp g">Not contacted yet</span>';
   }
+  function nameEd(u, nm) {
+    return '<span class="wcne" data-u="' + E(u.uid) + '" title="Click to change the name" onclick="WAC.editName(\'' + E(u.uid) + '\')">' + E(nm) + ' <i class="wcpen">✎</i></span>';
+  }
+  W.editName = function (uid) {
+    var u = byUid(uid), el = [].filter.call(document.querySelectorAll('.wcne'), function (x) { return x.getAttribute('data-u') === uid; })[0];
+    if (!u || !el || el.querySelector('input')) return;
+    var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 80; inp.value = u.name || ''; inp.className = 'wcni'; inp.placeholder = 'Name on WhatsApp';
+    var ok = document.createElement('button'); ok.className = 'wcnok'; ok.textContent = '✓'; ok.title = 'Save name';
+    var no = document.createElement('button'); no.className = 'wcnno'; no.textContent = '✕'; no.title = 'Cancel';
+    el.onclick = null; el.innerHTML = ''; el.appendChild(inp); el.appendChild(ok); el.appendChild(no); inp.focus(); inp.select();
+    function cancel(e) { if (e) e.stopPropagation(); if (TAB === 'wacamp') render(); }
+    function go(e) {
+      if (e) e.stopPropagation(); var v = inp.value.trim(); ok.disabled = true;
+      if (v === (u.name || '')) return cancel();
+      save(uid, 'setname', { wname: v }, function () { toast(v ? 'Name saved ✓' : 'Back to the registered name ✓'); });
+    }
+    ok.onclick = go; no.onclick = cancel;
+    inp.onkeydown = function (e) { if (e.key === 'Enter') go(e); else if (e.key === 'Escape') cancel(e); };
+    inp.onclick = function (e) { e.stopPropagation(); };
+  };
   function row(it, showDay) {
     var u = it.u, nm = firstName(u.name) || ('User ' + u.mobile.slice(-4));
-    return '<div class="wcr' + (it.late && it.day === W.d.today ? ' late' : '') + '"><div class="wcm"><div class="wcn">' + E(nm) + ' <span style="font-weight:500;color:var(--mute)">· ' + E(u.mobile) + '</span></div>' +
+    return '<div class="wcr' + (it.late && it.day === W.d.today ? ' late' : '') + '"><div class="wcm"><div class="wcn">' + nameEd(u, nm) + ' <span style="font-weight:500;color:var(--mute)">· ' + E(u.mobile) + '</span></div>' +
       '<div class="wcs">' + segChip(u.seg) + statusChip(u) + 'Step ' + stepNo(u.seg, it.id) + ' of ' + SEQ[u.seg].length + ' · <b>' + E(it.label) + '</b>' +
       (u.biz && u.biz.name ? ' · ' + E(u.biz.name) : '') + (showDay ? '' : (it.late && it.day === W.d.today ? ' · <b style="color:#8A5A00">was due ' + fD(it.due) + '</b>' : '')) + '</div></div>' +
       '<button class="wcb pri" onclick="WAC.open(\'' + E(u.uid) + '\',\'' + it.id + '\')">Message</button></div>';
@@ -278,7 +299,7 @@
       sel('fst', W.fst, [['', 'Any status'], ['new', 'Not contacted'], ['wait', 'Awaiting reply'], ['yes', 'Said YES'], ['reply', 'Replied'], ['stop', 'STOP / invalid']]) + '</div>';
     var body = R.slice(0, 80).map(function (u) {
       var n = u.next || {}, nm = firstName(u.name) || ('User ' + u.mobile.slice(-4)), it = n.id ? { u: u, id: n.id, label: n.label } : null;
-      return '<div class="wcr"><div class="wcm"><div class="wcn">' + E(nm) + ' <span style="font-weight:500;color:var(--mute)">· ' + E(u.mobile) + '</span></div><div class="wcs">' + segChip(u.seg) + statusChip(u) +
+      return '<div class="wcr"><div class="wcm"><div class="wcn">' + nameEd(u, nm) + ' <span style="font-weight:500;color:var(--mute)">· ' + E(u.mobile) + '</span></div><div class="wcs">' + segChip(u.seg) + statusChip(u) +
         'joined ' + fD(u.joined) + (u.st && u.st.lastSent ? ' · last sent ' + fD(u.st.lastSent) : '') + (n.id ? ' · next: ' + E(n.label) : '') + (u.st && u.st.notes ? ' · 📝 ' + E(u.st.notes) : '') + '</div></div>' +
         '<button class="wcb" onclick="WAC.open(\'' + E(u.uid) + '\',\'' + (n.id || '') + '\')">Open</button></div>';
     }).join('');
