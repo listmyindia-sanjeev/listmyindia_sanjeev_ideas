@@ -59,7 +59,7 @@
     var i = o.ins, own = S.d.owner, r = '';
     if (i) {
       r = i.imp ? '<br><b>' + RS(i.spend) + '</b> spent · ' + N(i.reach) + ' people · ' + N(i.clicks) + ' link clicks' + (i.clicks ? ' (' + RS(i.spend / i.clicks) + ' each)' : '') +
-        (i.chats ? ' · <b>' + N(i.chats) + '</b> chats (' + RS(i.spend / i.chats) + ' each)' : '') + (i.leads ? ' · <b>' + N(i.leads) + '</b> leads (' + RS(i.spend / i.leads) + ' each)' : '') : '<br>Did not run in this period';
+        (i.chats ? ' · <b>' + N(i.chats) + '</b> chats (' + RS(i.spend / i.chats) + ' each)' : '') + (i.leads ? ' · <b>' + N(i.leads) + '</b> form leads (' + RS(i.spend / i.leads) + ' each)' : '') : '<br>Did not run in this period';
     }
     return '<div class="mtc1' + (sub ? ' sub1' : '') + '"><div class="n">' + esc(o.name) + '</div><div class="m"><span class="mtk ' + (o.eff === 'ACTIVE' ? 'on' : o.eff === 'WITH_ISSUES' ? 'er' : '') + '">' + esc(EFF[o.eff] || o.eff) + '</span>' + budget(o) + r + '</div>' +
       (own ? '<button class="mtb1 ' + (o.on ? 'st' : 'pr') + '"' + (S.busy ? ' disabled' : '') + ' onclick="mtAct(\'' + o.id + '\',\'' + (o.on ? 'pause' : 'resume') + '\')">' + (o.on ? 'Pause' : 'Turn on') + '</button> ' +
@@ -93,7 +93,7 @@
     if (a) {
       var t = a.tot, on = a.camps.filter(function (c) { return c.eff === 'ACTIVE'; }), res = t && (t.chats + t.leads);
       h += '<div class="grid">' + tile('Ad spend', t ? RS(t.spend) : '—', on.length + ' campaign' + (on.length === 1 ? '' : 's') + ' on', '', 'hero') + tile('People reached by ads', t ? N(t.reach) : '—', '') +
-        tile('Link clicks', t ? N(t.clicks) : '—', t && t.clicks ? RS(t.spend / t.clicks) + ' each' : '') + tile('Chats + leads', t ? N(res) : '—', res ? RS(t.spend / res) + ' each' : '') + '</div>';
+        tile('Link clicks', t ? N(t.clicks) : '—', t && t.clicks ? RS(t.spend / t.clicks) + ' each' : '') + tile(t && t.leads ? 'Chats + form leads' : 'Chats started', t ? N(res) : '—', res ? RS(t.spend / res) + ' each' + (t.leads ? ' · ' + N(t.chats) + ' chats, ' + N(t.leads) + ' forms' : '') : '') + '</div>';
       h += card('Campaigns', a.camps.length ? a.camps.map(function (c) { return item(c) + (c.daily === null && c.life === null || c.sets.length > 1 ? c.sets.map(function (s) { return item(s, 1); }).join('') : ''); }).join('') : '<div class="note">No campaigns to show.</div>',
         'Ad account: ' + esc(a.name) + ' · <b class="' + (a.ok ? '' : 'neg') + '">' + esc(a.st) + '</b>. The tracker refuses a daily budget above ₹' + num(d.max) + ' on one campaign. New ads are made in Ads Manager and then show up here.' + (a.more ? ' Only the first 50 campaigns are shown.' : ''));
     }
@@ -101,9 +101,9 @@
       tile('Facebook followers', N(d.page.fol), dl('fb', d.page.fol)) + tile('Facebook viewers', N(d.page.viewers), 'last 28 days' + (d.page.views !== null ? ' · ' + N(d.page.views) + ' views' : '')) + '</div>';
     h += card('Latest posts', d.posts.length ? '<div class="mtpg">' + d.posts.map(function (p) {
       var w = new Date(p.t), day = p.t ? w.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) : '', ln = [];
-      if (p.reach !== null) ln.push('<b>' + N(p.reach) + '</b> reach'); if (p.views !== null) ln.push(N(p.views) + ' views'); ln.push(N(p.likes) + ' likes'); ln.push(N(p.comments) + ' comments'); if (p.shares) ln.push(N(p.shares) + ' shares'); if (p.saved) ln.push(N(p.saved) + ' saves');
+      if (p.reach !== null) ln.push('<b>' + N(p.reach) + '</b> reach'); if (p.views !== null) ln.push(N(p.views) + ' views'); if (p.likes !== null) ln.push(N(p.likes) + ' likes'); if (p.comments !== null) ln.push(N(p.comments) + ' comments'); if (p.shares) ln.push(N(p.shares) + ' shares'); if (p.saved) ln.push(N(p.saved) + ' saves');
       return '<a class="mtp" target="_blank" rel="noopener" href="' + (U(p.url) || '#') + '"><div class="i"' + (U(p.img) ? ' style="background-image:url(\'' + U(p.img) + '\')"' : '') + '></div><div class="t"><div class="c">' + esc(p.cap || '(no caption)') + '</div><span class="mtk">' + (p.pf === 'ig' ? 'Insta ' + p.kind : 'Facebook') + '</span>' + day + '<br>' + ln.join(' · ') + '</div></a>';
-    }).join('') + '</div>' : '<div class="note">No posts to show.</div>', 'Tap a post to open it. Facebook reach per post is not shown here.');
+    }).join('') + '</div>' : '<div class="note">No posts to show.</div>', 'Tap a post to open it. Facebook reach and comments per post are not shown here.');
     if (d.owner) h += '<div class="mtbar" style="margin-top:14px"><button class="mtb1" onclick="mtRe()">Connect again</button><button class="mtb1 st" onclick="mtOff()">Disconnect Meta</button></div>';
     return h;
   }
