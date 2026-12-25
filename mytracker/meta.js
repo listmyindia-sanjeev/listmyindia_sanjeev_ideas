@@ -68,9 +68,9 @@
   function connect() {
     if (!S.d.owner) return card('Meta is not connected', '<div class="note">Only an owner of the tracker can connect it.</div>');
     return card(S.d.connected ? 'Connect again' : 'Connect Meta (one time, about 5 minutes)',
-      '<ol class="mtst"><li>Open <a href="https://developers.facebook.com/apps/1454078546324868/use_cases/" target="_blank" rel="noopener">the LMI Social Publisher app</a> → <b>Add use cases</b> → tick <b>Create &amp; manage ads with Marketing API</b> → Save.</li>' +
+      '<ol class="mtst"><li>Open <a href="https://developers.facebook.com/apps/1454078546324868/use_cases/" target="_blank" rel="noopener">the LMI Social Publisher app</a> → <b>Add use cases</b> → tick <b>Create &amp; manage ads with Marketing API</b> and <b>Capture &amp; manage ad leads with Marketing API</b> → Save.</li>' +
       '<li>Open <a href="https://developers.facebook.com/tools/explorer/1454078546324868/" target="_blank" rel="noopener">Graph API Explorer</a>, choose the app LMI Social Publisher and <b>Get User Access Token</b>.</li>' +
-      '<li>Add these permissions: <b>pages_show_list, pages_read_engagement, read_insights, instagram_basic, instagram_manage_insights, ads_read, ads_management</b>. Tap <b>Generate Access Token</b> and allow the List My India Page and Instagram.</li>' +
+      '<li>Add these permissions: <b>pages_show_list, pages_read_engagement, read_insights, instagram_basic, instagram_manage_insights, ads_read, ads_management, leads_retrieval, pages_manage_ads</b>. Tap <b>Generate Access Token</b> and allow the List My India Page and Instagram.</li>' +
       '<li>Tap the ⓘ next to the token → <b>Open in Access Token Tool</b> → <b>Extend Access Token</b>. Copy the new token.</li><li>Paste it here. Do not send it in any chat.</li></ol>' +
       '<input class="mtin" id="mtKey" type="password" autocomplete="off" placeholder="Paste the access token"><button class="mtb1 pr" onclick="mtConnect()"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Checking with Meta…' : 'Connect') + '</button>',
       'The token is kept in the tracker\'s private settings and is never shown again. It lasts about 60 days; Telegram reminds you before it ends.');
