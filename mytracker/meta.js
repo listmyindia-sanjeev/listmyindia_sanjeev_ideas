@@ -1,5 +1,7 @@
-/* List My India™ — Founder Tracker add-on: META tab (v3, 26 Dec 2026)
+/* List My India™ — Founder Tracker add-on: META tab (v4, 26 Dec 2026)
  * Loaded by one line before navgroups.js in mytracker/dash.html:  <script src="meta.js?v=1"></script>
+ * Opens at once with the figures last seen in this browser (IndexedDB lmiTrackerCache, deleted by Log out), then brings new ones in behind:
+ * the ads and the Page / Instagram figures come separately. A little after the tracker opens they are fetched quietly, before the tab is opened.
  * Data = POST api=metaData / metaSet / metaConnect / metaDisconnect (zzzMeta.js). Scheduling of posts stays in the Posts tab.
  */
 (function () {
@@ -14,7 +16,7 @@
     '.mtc1{border-top:1px solid var(--line);padding:12px 0}.mtc1:first-child{border-top:0;padding-top:0}.mtc1 .n{font-weight:600;font-size:14px;overflow-wrap:anywhere}.mtc1 .m{font-size:12.5px;color:var(--mute);margin:3px 0 8px;line-height:1.55}' +
     '.mtc1 .m b{color:var(--ink)}.mtc1.sub1{margin-left:12px;padding:10px 0 10px 12px;border-left:3px solid var(--soft)}.mtk{display:inline-block;border-radius:999px;padding:2px 9px;font:600 11.5px Poppins,system-ui,sans-serif;background:#EEF2FA;color:#41507A;margin-right:6px}.mtk.on{background:#E3F6E8;color:#1B7F3B}.mtk.er{background:#FDE7E7;color:var(--bad)}' +
     '.mtpg{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:760px){.mtpg{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}' +
-    '.mtp{display:block;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}.mtp .i{aspect-ratio:1/1;background:#EEF2FA center/cover no-repeat}.mtp .t{padding:8px 10px;font-size:12px;line-height:1.5}.mtp .c{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:3px;font-weight:600}' +
+    '.mtp{display:block;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}.mtp .i{aspect-ratio:1/1;background:#EEF2FA;overflow:hidden}.mtp .i img{display:block;width:100%;height:100%;object-fit:cover}.mtp .t{padding:8px 10px;font-size:12px;line-height:1.5}.mtp .c{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:3px;font-weight:600}' +
     '.mtin{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:12px;font:14px Poppins,system-ui,sans-serif;margin:8px 0}.mtst{font-size:13.5px;line-height:1.65;padding-left:20px;margin:8px 0}.mtst li{margin-bottom:6px}';
   css.textContent +=
     '.mtch{display:flex;align-items:flex-end;gap:2px;height:120px;border-bottom:1px solid var(--line)}.mtch.lo{height:64px}.mtcb{flex:1 1 0;min-width:0;height:100%;padding:0;border:0;background:none;cursor:pointer;display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;gap:2px;border-radius:6px 6px 0 0;position:relative}.mtcb:hover,.mtcb.on{background:#EEF3FF}.mtcb i{display:block;width:100%;max-width:26px}.mtcb i:last-of-type{border-radius:4px 4px 0 0}.mtcb u{text-decoration:none;font:600 11px Poppins,system-ui,sans-serif;color:var(--ink)}' +
@@ -26,7 +28,7 @@
     '.mtde summary{cursor:pointer;font:600 12.5px Poppins,system-ui,sans-serif;color:var(--blue);padding:8px 0}.mtde .tbl{margin-top:4px}.mtpb{height:5px;background:var(--soft);border-radius:3px;margin:5px 0;overflow:hidden}.mtpb i{display:block;height:100%;background:#2F6BDB}.mtzm{position:fixed;inset:0;z-index:80;background:rgba(5,19,45,.82);display:flex;align-items:center;justify-content:center;padding:18px;cursor:zoom-out;border:0}.mtzm img{max-width:100%;max-height:100%;border-radius:12px}';
   document.head.appendChild(css);
 
-  var S = { d: null, busy: false, err: '', range: '7', pick: '' }, RN = [['today', 'Today'], ['yday', 'Yesterday'], ['7', '7 days'], ['30', '30 days'], ['month', 'This month'], ['all', 'All time']];
+  var S = { d: null, A: null, P: null, H: null, busy: false, wait: 0, seq: 0, t0: 0, late: '', began: false, err: '', range: '7', pick: '' }, RN = [['today', 'Today'], ['yday', 'Yesterday'], ['7', '7 days'], ['30', '30 days'], ['month', 'This month'], ['all', 'All time']];
   var N = function (v) { return v === null || v === undefined ? '—' : num(v); }, RS = function (v) { return '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
   var U = function (u) { return /^https:\/\//.test(u || '') ? esc(u).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29') : ''; };
   function call(api, d, ok, bad) {
@@ -35,13 +37,52 @@
       .catch(function (e) { bad(String((e && e.message) || 'Network problem — please try again')); });
   }
   function paint() { if (TAB === 'meta') render(); }
-  function run(api, d, done) {
-    if (S.busy) return; S.busy = true; S.err = ''; paint();
-    call(api, d, function (x) { S.busy = false; S.d = x; if (done) ldToast(done); paint(); },
-      function (m) { S.busy = false; S.err = m; ldToast(m, 1); paint(); });
+  // ── saved copy in this browser (same small database as the dashboard's own saved copy)
+  var KEY = 'meta_' + (typeof EM !== 'undefined' && EM || 'me');
+  function idb(mode, f, bad) { if (typeof spdDb !== 'function') return bad(); spdDb(function (db) { if (!db) return bad(); try { f(db.transaction('d', mode).objectStore('d')); } catch (e) { bad(); } }); }
+  function keep() { var o = S.A && S.P ? { H: S.H, A: S.A, P: S.P } : null; idb('readwrite', function (s) { if (o) s.put(o, KEY); else s.delete(KEY); }, function () { }); }
+  function saved(cb) { idb('readonly', function (s) { var r = s.get(KEY); r.onsuccess = function () { cb(r.result || null); }; r.onerror = function () { cb(null); }; }, function () { cb(null); }); }
+  // S.d = what the page draws: S.H (connected, owner, limits) + S.A (ads) + S.P (Page and Instagram)
+  function join() {
+    if (!S.H) { S.d = null; return; }
+    var d = {}, k; for (k in S.H) d[k] = S.H[k];
+    d.ads = S.A ? S.A.ads : undefined; d.at = S.A ? S.A.at : ''; d.errs = ((S.A && S.A.errs) || []).concat((S.P && S.P.errs) || []);
+    if (S.P) { d.page = S.P.page; d.ig = S.P.ig; d.posts = S.P.posts; d.old = S.P.old; } S.d = d;
   }
-  function load(fresh) { run('metaData', { fresh: fresh ? 1 : 0 }); }
-  window.mtLoad = function () { load(1); };
+  function take(x) {      // an answer, whole or one part of it
+    S.H = { connected: x.connected, owner: x.owner, max: x.max, exp: x.exp, miss: x.miss || [] };
+    if (!x.connected) { S.A = S.P = null; join(); keep(); return; }
+    if (x.ads !== undefined) S.A = { ads: x.ads, at: x.at, t: x.t || 0, errs: x.errs || [] };
+    if (x.page) S.P = { page: x.page, ig: x.ig, posts: x.posts, old: x.old, t: x.t || 0, errs: x.ads !== undefined ? [] : x.errs || [] };
+    join();
+  }
+  // brings both parts in side by side; the figures on screen stay until new ones arrive
+  function load(fresh) {
+    S.began = true; S.late = ''; S.t0 = Date.now(); var seq = ++S.seq; S.wait = 2; paint();
+    ['ads', 'page'].forEach(function (part) {
+      var go1 = function (f) {
+        var was = part === 'ads' ? S.A : S.P;
+        call('metaData', { part: part, fresh: f, since: (was && was.t) || 0 }, function (x) {
+          if (seq !== S.seq) return;                       // something was changed or refreshed meanwhile: this answer is out of date
+          var more = !!x.stale; take(x); if (more) { paint(); return go1(1); }
+          if (--S.wait <= 0) { S.wait = 0; if (S.H.connected) keep(); } paint();
+        }, function (e) { if (seq !== S.seq) return; S.wait = Math.max(0, S.wait - 1); S.late = e; if (!S.d) S.err = e; paint(); });
+      };
+      go1(fresh ? 1 : 0);
+    });
+  }
+  function begin() {       // first time: the saved copy, then the server
+    if (S.began) return; S.began = true;
+    saved(function (o) { if (o && o.H && o.A && o.P && !S.H) { S.H = o.H; S.A = o.A; S.P = o.P; join(); } load(0); });
+  }
+  function run(api, d, done) {
+    if (S.busy) return; S.busy = true; S.err = ''; S.seq++; S.wait = 0; paint();
+    call(api, d, function (x) {
+      S.busy = false; if (done) ldToast(done);
+      if (x.set) { var o = find(x.id); if (o) { o.on = x.on; o.eff = x.eff; o.daily = x.daily; } load(1); } else { S.re = false; take(x); if (S.H.connected) keep(); paint(); }
+    }, function (m) { S.busy = false; S.err = m; ldToast(m, 1); if (S.H && S.H.connected && !(S.A && S.P)) load(0); else paint(); });
+  }
+  window.mtLoad = function () { S.err = ''; load(1); };
   window.mtRange = function (r) { S.range = r; S.pick = ''; paint(); };
   window.mtPick = function (k) { S.pick = S.pick === k ? '' : k; paint(); };
   window.mtZoom = function (id) { var o = find(id), u = o && o.img; if (!/^https:\/\//.test(u || '')) return; var b = document.createElement('button'), i = document.createElement('img'); b.className = 'mtzm'; b.setAttribute('aria-label', 'Close picture'); i.src = u; i.alt = o.name; b.onclick = function () { b.remove(); }; b.onkeydown = function (e) { if (e.key === 'Escape') b.remove(); }; b.appendChild(i); document.body.appendChild(b); b.focus(); };
@@ -51,9 +92,9 @@
   };
   window.mtOff = function () { if (confirm('Disconnect Meta from the tracker? Your ads and scheduled posts keep running.')) run('metaDisconnect', {}, 'Disconnected'); };
   window.mtRe = function () { S.re = !S.re; paint(); };
-  function find(id) { var h = null; S.d.ads.camps.forEach(function (c) { if (c.id === id) h = c; c.sets.forEach(function (s) { if (s.id === id) h = s; }); (c.ads || []).forEach(function (a) { if (a.id === id) { h = a; a.isAd = 1; } }); }); return h; }
+  function find(id) { var h = null; if (S.d && S.d.ads) S.d.ads.camps.forEach(function (c) { if (c.id === id) h = c; c.sets.forEach(function (s) { if (s.id === id) h = s; }); (c.ads || []).forEach(function (a) { if (a.id === id) { h = a; a.isAd = 1; } }); }); return h; }
   window.mtAct = function (id, act) {
-    var o = find(id); if (!o || S.busy) return; var d = { id: id, act: act }; if (o.isAd) d.ad = 1;
+    var o = find(id); if (!o || S.busy) return; var d = { id: id, act: act, quick: 1 }; if (o.isAd) d.ad = 1;
     if (act === 'budget') {
       var v = prompt('New daily budget in ₹ for\n' + o.name + '\n(now ₹' + o.daily + ' a day, tracker limit ₹' + S.d.max + ' a day)', o.daily); if (v === null) return;
       d.amt = Number(String(v).replace(/[₹,\s]/g, '')); d.was = o.daily;
@@ -69,6 +110,7 @@
   function P(a, b) { return b ? Math.round(a / b * 1000) / 10 + '%' : '—'; }
   function pl(n, w) { return N(n) + ' ' + w + (Number(n) === 1 ? '' : 's'); }
   function when(ms, t) { return ms ? new Date(ms).toLocaleString('en-IN', t ? { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' } : { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) : ''; }
+  function IST() { return new Date(Date.now() + 198e5).toISOString().slice(0, 10); }
   function addDay(k, n) { return new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
   function dl8(k) { return new Date(k + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
   function short(n) { n = String(n); var x = n.split('|').map(function (y) { return y.trim(); }).filter(function (y) { return y && !/^LMI$/i.test(y); }); return x.length > 1 ? x.slice(0, 3).join(' · ') : n; }
@@ -114,7 +156,7 @@
     var body = '<div class="mtlg">' + ids.map(function (id) { return '<span><i style="background:' + col(id) + '"></i>' + esc(nm[id] || 'Older campaign') + '</span>'; }).join('') + '</div>' +
       '<div class="mtct" style="margin-top:0">Spend each day</div>' + bars(function (r) { return r[2]; }, mx, 0, function (v) { return '₹' + num(v); }) +
       '<div class="mtct">Chats + form leads each day</div>' + bars(function (r) { return r[5] + r[6]; }, mr, 1, function (v) { return N(v); }) +
-      '<div class="mtax">' + ks.map(function (k, i) { return '<span>' + ((last - i) % step === 0 ? k === t ? 'Today' : ks.length > 10 ? dl8(k) : dl8(k) : '') + '</span>'; }).join('') + '</div>' +
+      '<div class="mtax">' + ks.map(function (k, i) { return '<span>' + ((last - i) % step === 0 ? k === IST() ? 'Today' : ks.length > 10 ? dl8(k) : dl8(k) : '') + '</span>'; }).join('') + '</div>' +
       '<div class="mtrd">' + (pk ? '<b>' + dl8(pk) + '</b>' + ((by[pk] || []).map(line).join('') || '<br>No ads ran on this day.') : 'Tap a day to see its details.') + '</div>' +
       '<details class="mtde"><summary>Show as a table</summary><div class="tbl"><table><thead><tr><th>Day</th><th>Spend</th><th>Shown</th><th>Clicks</th><th>Chats</th><th>Form leads</th><th>Cost each</th></tr></thead><tbody>' + ks.slice().reverse().map(function (k) { var s = sum(by[k] || []), n = res(s); return '<tr><td>' + dl8(k) + '</td><td>' + RS(s.spend) + '</td><td>' + N(s.imp) + '</td><td>' + N(s.clicks) + '</td><td>' + N(s.chats) + '</td><td>' + N(s.leads) + '</td><td>' + (n ? RS(s.spend / n) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
     return card('Day by day', body, 'Indian days, from 12:30 AM to 12:30 AM. Ads Manager uses US time, so its days look different.');
@@ -129,14 +171,14 @@
     if (n2 ? cost(s) < cost(b) * 1.25 : s.ins.spend < cost(b) * 3) return { id: '', say: 'The ads are close so far. No clear winner yet.' };
     return { id: b.id, say: '<b>' + esc(b.name) + '</b> is doing better: ' + RS(cost(b)) + ' for each ' + word(b.ins, 1) + ', against ' + (n2 ? RS(cost(s)) : 'none yet after ' + RS(s.ins.spend)) + ' for ' + esc(s.name) + '.' };
   }
-  function adBox(x, win) {
-    var i = x.ins, n = i ? res(i) : 0;
+  function adBox(x, win, chat) {
+    var i = x.ins, n = i ? res(i) : 0, w = i && !n ? { chats: chat, leads: !chat } : i;
     return '<div class="mtad' + (win ? ' win' : '') + '"><button class="pi" aria-label="Open the picture of ' + esc(x.name) + '" onclick="mtZoom(\'' + x.id + '\')"' + (U(x.img) ? ' style="background-image:url(\'' + U(x.img) + '\')"' : '') + '></button><div class="bd"><b>' + esc(x.name) + '</b>' + chip(x) + (win ? '<span class="mtk on">★ Doing better</span>' : '') +
-      (i && i.imp ? '<span class="big">' + N(n) + ' ' + word(i, n) + '</span><span>' + (n ? '<b>' + RS(i.spend / n) + '</b> each · ' : '') + '<b>' + RS(i.spend) + '</b> spent<br>' + N(i.reach) + ' people · ' + pl(i.clicks, 'click') + ' (' + P(i.clicks, i.imp) + ')' + (i.freq ? '<br>Each person saw it ' + (Math.round(i.freq * 10) / 10) + ' times' : '') + '</span>' : '<span><br>Not shown to anyone yet</span>') +
+      (i && i.imp ? '<span class="big">' + N(n) + ' ' + word(w, n) + '</span><span>' + (n ? '<b>' + RS(i.spend / n) + '</b> each · ' : '') + '<b>' + RS(i.spend) + '</b> spent<br>' + N(i.reach) + ' people · ' + pl(i.clicks, 'click') + ' (' + P(i.clicks, i.imp) + ')' + (i.freq ? '<br>Each person saw it ' + (Math.round(i.freq * 10) / 10) + ' times' : '') + '</span>' : '<span><br>Not shown to anyone yet</span>') +
       '<div style="margin-top:8px">' + btns(x) + '</div></div></div>';
   }
   function camp(c, a) {
-    var i = c.ins, n = i ? res(i) : 0, now = a.now, h = '<div class="mthd"><b>' + esc(short(c.name)) + '</b>' + chip(c) + '</div>';
+    var i = c.ins, n = i ? res(i) : 0, now = Date.now(), h = '<div class="mthd"><b>' + esc(short(c.name)) + '</b>' + chip(c) + '</div>';
     if (c.tlife && i) {
       var used = Math.min(100, i.spend / c.tlife * 100), left = Math.max(0, c.tlife - i.spend), dleft = c.end ? (c.end - now) / 864e5 : 0, gone = c.end && c.start ? Math.min(100, Math.max(0, (now - c.start) / (c.end - c.start) * 100)) : null;
       h += '<div class="mtbu"><div class="r"><span><b>' + RS(i.spend) + '</b> used of ' + RS(c.tlife) + ' (' + Math.round(used) + '%)</span><span>' + (dleft > 0 ? '<b>' + (dleft >= 1 ? pl(Math.floor(dleft), 'day') + (dleft < 3 && Math.floor((dleft % 1) * 24) ? ' ' + Math.floor((dleft % 1) * 24) + ' h' : '') : Math.max(1, Math.floor(dleft * 24)) + ' hours') + ' left</b>, ends ' + when(c.end, 1) : '') + '</span></div>' +
@@ -145,7 +187,7 @@
     if (i && i.imp) h += '<div class="mtst3"><div><b>' + N(n) + '</b>' + word(c.chat ? { chats: 1, leads: i.leads } : { chats: i.chats, leads: 1 }, n) + (n ? '' : ' so far') + '</div><div><b>' + (n ? RS(i.spend / n) : '—') + '</b>for each one</div><div><b>' + N(i.reach) + '</b>people reached</div><div><b>' + N(i.clicks) + '</b>clicks (' + P(i.clicks, i.imp) + ')</div></div>';
     else h += '<div class="note" style="margin:12px 0">Not shown to anyone yet.</div>';
     var w = ahead(c); if (w.say) h += '<div class="mtrd" style="margin:0 0 10px">' + w.say + '</div>';
-    if (c.ads && c.ads.length) h += '<div class="mtads">' + c.ads.slice().sort(function (x, y) { return (y.ins ? y.ins.spend : 0) - (x.ins ? x.ins.spend : 0); }).map(function (x) { return adBox(x, x.id === w.id); }).join('') + '</div>';
+    if (c.ads && c.ads.length) h += '<div class="mtads">' + c.ads.slice().sort(function (x, y) { return (y.ins ? y.ins.spend : 0) - (x.ins ? x.ins.spend : 0); }).map(function (x) { return adBox(x, x.id === w.id, c.chat); }).join('') + '</div>';
     h += '<div class="mtbar" style="margin:12px 0 0"><span class="note">Whole campaign:</span>' + btns(c) + '</div>' + c.sets.filter(function (s) { return s.daily || c.sets.length > 1; }).map(function (s) { return '<div class="mtbar" style="margin:8px 0 0"><span class="note">Ad set "' + esc(s.name) + '", ' + budget(s, 1) + ':</span>' + btns(s) + '</div>'; }).join('');
     return '<div class="card">' + h + '</div>';
   }
@@ -187,7 +229,7 @@
     return card('Latest posts', d.posts.length ? '<div class="mtpg">' + d.posts.map(function (p) {
       var w = new Date(p.t), day = p.t ? w.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) : '', ln = [];
       if (p.reach !== null) ln.push('<b>' + N(p.reach) + '</b> reached'); if (p.views !== null) ln.push(pl(p.views, 'view')); if (p.likes !== null) ln.push(pl(p.likes, 'like')); if (p.comments) ln.push(pl(p.comments, 'comment')); if (p.shares) ln.push(pl(p.shares, 'share')); if (p.saved) ln.push(pl(p.saved, 'save'));
-      return '<a class="mtp" target="_blank" rel="noopener" href="' + (U(p.url) || '#') + '"><div class="i"' + (U(p.img) ? ' style="background-image:url(\'' + U(p.img) + '\')"' : '') + '></div><div class="t"><div class="c">' + esc(p.cap || '(no caption)') + '</div><span class="mtk">' + (p.pf === 'ig' ? 'Insta ' + p.kind : 'Facebook') + '</span>' + day + (p === best && best.reach ? ' <span class="mtk on">★ Most seen</span>' : '') + (p.reach !== null ? '<div class="mtpb"><i style="width:' + p.reach / mx * 100 + '%"></i></div>' : '<br>') + ln.join(' · ') + '</div></a>';
+      return '<a class="mtp" target="_blank" rel="noopener" href="' + (U(p.url) || '#') + '"><div class="i">' + (U(p.img) ? '<img loading="lazy" decoding="async" alt="" src="' + U(p.img) + '" onerror="this.remove()">' : '') + '</div><div class="t"><div class="c">' + esc(p.cap || '(no caption)') + '</div><span class="mtk">' + (p.pf === 'ig' ? 'Insta ' + p.kind : 'Facebook') + '</span>' + day + (p === best && best.reach ? ' <span class="mtk on">★ Most seen</span>' : '') + (p.reach !== null ? '<div class="mtpb"><i style="width:' + p.reach / mx * 100 + '%"></i></div>' : '<br>') + ln.join(' · ') + '</div></a>';
     }).join('') + '</div>' : '<div class="note">No posts to show.</div>', 'Tap a post to open it. The bar compares how many people each Instagram post reached. Facebook does not give reach or comments here.');
   }
   function connect() {
@@ -202,21 +244,24 @@
   }
   function vMeta() {
     var d = S.d;
-    if (!d) { if (!S.err && !S.busy) setTimeout(function () { load(); }, 0); return card('Meta', S.err ? '<div class="mtw">' + esc(S.err) + '</div><button class="mtb1 pr" onclick="mtLoad()">Try again</button>' : '<div class="note">Loading…</div>'); }
+    if (!d) { if (!S.began) setTimeout(begin, 0); return card('Meta', S.err ? '<div class="mtw">' + esc(S.err) + '</div><button class="mtb1 pr" onclick="mtLoad()">Try again</button>' : '<div class="note">Getting the figures from Meta. Only the first time in this browser takes long (up to 20 seconds). After that this tab opens at once.</div>'); }
     var h = S.err ? '<div class="mtw"><b>Not done:</b> ' + esc(S.err) + '</div>' : '';
     if (!d.connected) return h + connect();
     var left = d.exp ? Math.floor((d.exp * 1000 - Date.now()) / 864e5) : null;
-    h += '<div class="mtbar"><button class="mtb1" onclick="mtLoad()"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Working…' : '↻ Refresh') + '</button><button class="mtb1" onclick="go(\'posts\')">Schedule posts</button>' +
-      '<a class="mtb1" target="_blank" rel="noopener" href="https://adsmanager.facebook.com/adsmanager/manage/campaigns' + (d.ads ? '?act=' + esc(d.ads.acct) : '') + '">Ads Manager ↗</a><span class="note">Updated ' + esc(d.at) + '</span></div>';
+    h += '<div class="mtbar"><button class="mtb1" onclick="mtLoad()"' + (S.busy || S.wait ? ' disabled' : '') + '>' + (S.busy ? 'Working…' : S.wait ? 'Updating…' : '↻ Refresh') + '</button><button class="mtb1" onclick="go(\'posts\')">Schedule posts</button>' +
+      '<a class="mtb1" target="_blank" rel="noopener" href="https://adsmanager.facebook.com/adsmanager/manage/campaigns' + (d.ads ? '?act=' + esc(d.ads.acct) : '') + '">Ads Manager ↗</a><span class="note">' + (d.at ? 'Figures from ' + esc(d.at) + (S.wait ? ' · getting new ones…' : '') : 'Getting the ad figures…') + '</span></div>';
+    if (S.late && !S.err) h += '<div class="mtw">Could not get new figures: ' + esc(S.late) + '. The ones below are from ' + esc(d.at || 'earlier') + '.</div>';
+    if (d.ads && d.ads.today !== IST()) h += '<div class="mtw"><b>These are the figures of ' + dl8(d.ads.today) + '.</b> ' + (S.wait ? 'Today\'s are on the way.' : 'Tap Refresh for today\'s.') + '</div>';
     if (left !== null && left <= 10) h += '<div class="mtw">The Meta connection ' + (left < 0 ? 'has ended' : 'ends in ' + left + ' day' + (left === 1 ? '' : 's')) + '. <a href="#" onclick="mtRe();return false">Connect again</a></div>';
     if (d.miss.length) h += '<div class="mtw">Some permissions were not given, so parts below may be empty: ' + esc(d.miss.join(', ')) + '. <a href="#" onclick="mtRe();return false">Connect again</a></div>';
     if (S.re) h += connect();
     if (d.errs.length) h += '<div class="mtw"><b>Meta did not give everything:</b><br>' + d.errs.map(esc).join('<br>') + '</div>';
     var dl = function (k, now) { var o = d.old && d.old[k]; if (o === null || o === undefined || !o || now === null) return ''; var x = now - o; return (x >= 0 ? '+' : '−') + num(Math.abs(x)) + ' since ' + esc(dt(d.old.day, 1)); };
-    h += vAds(d);
+    h += d.ads === undefined ? card('Ads', '<div class="note">Getting the ad figures from Meta…</div>') : vAds(d);
+    if (!d.page) h += card('Facebook and Instagram', '<div class="note">Getting the page figures…</div>'); else {
     h += '<div class="grid" style="margin-top:14px">' + tile('Instagram followers', d.ig ? N(d.ig.fol) : '—', d.ig ? dl('ig', d.ig.fol) : 'not linked') + tile('Instagram reach', d.ig ? N(d.ig.reach) : '—', 'last 28 days' + (d.ig && d.ig.views !== null ? ' · ' + N(d.ig.views) + ' views' : '')) +
       tile('Facebook followers', N(d.page.fol), dl('fb', d.page.fol)) + tile('Facebook viewers', N(d.page.viewers), 'last 28 days' + (d.page.views !== null ? ' · ' + N(d.page.views) + ' views' : '')) + '</div>';
-    h += vPosts(d);
+    h += vPosts(d); }
     if (d.owner) h += '<div class="mtbar" style="margin-top:14px"><button class="mtb1" onclick="mtRe()">Connect again</button><button class="mtb1 st" onclick="mtOff()">Disconnect Meta</button></div>';
     return h;
   }
@@ -224,9 +269,16 @@
   render = function () {
     if (TAB !== 'meta') return _render.apply(this, arguments);
     charts.forEach(function (c) { c.destroy(); }); charts = [];
-    var k = document.getElementById('mtKey'), v = k ? k.value : '';
+    var k = document.getElementById('mtKey'), v = k ? k.value : '', typing = !!k && document.activeElement === k;
     document.getElementById('view').innerHTML = vMeta();
-    k = document.getElementById('mtKey'); if (k && v && S.err) k.value = v;
+    k = document.getElementById('mtKey'); if (k && v && (S.err || !S.H || !S.H.connected || S.re)) { k.value = v; if (typing) k.focus(); }
   };
   if (D) { try { buildShell(); } catch (e) { } }
+  // if this browser has shown the Meta tab before, get new figures quietly once the dashboard's own data is in
+  saved(function (o) {
+    if (!o) return; var n = 0, w = setInterval(function () {
+      if (S.began || ++n > 60) return clearInterval(w);
+      if (typeof SPD === 'undefined' || !SPD.net || document.visibilityState !== 'visible') return; clearInterval(w); setTimeout(begin, 1500);
+    }, 1000);
+  });
 })();
