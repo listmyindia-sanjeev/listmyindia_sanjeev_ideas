@@ -1,4 +1,4 @@
-/* List My India™ — Founder Tracker add-on: COUNTDOWN tab for the PIN 201017 ad leads (v1, 26 Dec 2026)
+/* List My India™ — Founder Tracker add-on: COUNTDOWN tab for the PIN 201017 ad leads (v3, 27 Dec 2026)
  * Loaded by dash.html before navgroups.js. Data = POST api=cldList / cldAdd / cldSave (zzzzCountdown.js). Posters: mytracker/countdown/.
  * Nothing is sent automatically: open the message in WhatsApp, attach the day's poster, send, come back and tap "Yes, sent". */
 (function () {
@@ -19,11 +19,12 @@
   // ── the three messages
   var PRICE = '💰 31 December tak: ₹99/month + GST (one-time setup ₹99 + GST)\n📈 1 January se PIN 201017 mein: ₹149/month + GST (setup ₹149 + GST)\n🔒 31 December tak lene par ₹99 ka rate wahi rahega, jab tak subscription active hai';
   var END = '👉 ' + LINK + '\nMadad chahiye to isi chat mein *HAAN* likhiye.\n\nSanjeev, List My India™ 🇮🇳\n📞 95556 14476\n\n_Aage message nahi chahiye to STOP likh dijiye._';
-  function intro(x) { return x.sent.length ? '' : 'Main Sanjeev, List My India™ se. Aapne Raj Nagar Extension wale hamare ad par enquiry ki thi, isliye yeh message.\n\n'; }
+  function intro(x) { return x.sent.length ? '' : 'Main Sanjeev, List My India™ se. Aapne humse enquiry ki thi, isliye yeh message.\n\n'; }
+  var AREA = 'Agar aap Raj Nagar Extension mein koi business chalate hain, to yeh offer aapke liye hai.\n\n';
   var MSG = {
-    '2026-12-27': function (x) { return hello(x) + '\n\n' + intro(x) + '⏳ *₹99 rate ke liye 5 din baaki hain.*\n\nPremium listing mein aapko milta hai:\n✅ Customer ki enquiry seedhe aapko\n✅ Unlimited products aur services, photo ke saath\n✅ Roz ek photo ya 30 second ka video\n\n' + PRICE + '\n\n' + END; },
-    '2026-12-29': function (x) { return hello(x) + '\n\n' + intro(x) + '⏳ *3 din baaki, aur sirf 3 step:*\n\n1️⃣ List My India par register karein\n2️⃣ Apna business add karein\n3️⃣ Premium chunkar payment karein\n\n' + PRICE + '\n\n' + END; },
-    '2026-12-31': function (x) { return hello(x) + '\n\n' + intro(x) + '⏰ *Aaj aakhri din hai, raat 11:59 baje tak.*\n\nAaj Premium lenge to ₹99/month ka rate wahi rahega, jab tak subscription active hai. Kal se PIN 201017 mein naya rate ₹149/month hai.\n\n(GST alag. One-time setup aaj ₹99, kal se ₹149. Free listing free hi rahegi.)\n\n' + END; }
+    '2026-12-27': function (x) { return hello(x) + '\n\n' + intro(x) + AREA + '⏳ *₹99 rate ke liye 5 din baaki hain.*\n\nPremium listing mein aapko milta hai:\n✅ Customer ki enquiry seedhe aapko\n✅ Unlimited products aur services, photo ke saath\n✅ Roz ek photo ya 30 second ka video\n\n' + PRICE + '\n\n' + END; },
+    '2026-12-29': function (x) { return hello(x) + '\n\n' + intro(x) + AREA + '⏳ *3 din baaki, aur sirf 3 step:*\n\n1️⃣ List My India par register karein\n2️⃣ Apna business add karein\n3️⃣ Premium chunkar payment karein\n\n' + PRICE + '\n\n' + END; },
+    '2026-12-31': function (x) { return hello(x) + '\n\n' + intro(x) + AREA + '⏰ *Aaj aakhri din hai, raat 11:59 baje tak.*\n\nAaj Premium lenge to ₹99/month ka rate wahi rahega, jab tak subscription active hai. Kal se PIN 201017 mein naya rate ₹149/month hai.\n\n(GST alag. One-time setup aaj ₹99, kal se ₹149. Free listing free hi rahegi.)\n\n' + END; }
   };
 
   var css = document.createElement('style');
@@ -42,7 +43,7 @@
   function show() { if (TAB === 'countdown') { var t = document.getElementById('cdText'); if (t) S.text = t.value; render(); } }
   function load(b) {
     if (S.busy) return; S.busy = true; S.err = ''; if (b) b.disabled = true;
-    call('cldList', null, function (x) { S.busy = false; S.d = x; show(); }, function (m) { S.busy = false; S.err = m; show(); if (S.d) ldToast(m, 1); });
+    call('cldList', null, function (x) { S.busy = false; S.at = Date.now(); S.d = x; show(); }, function (m) { S.busy = false; S.err = m; show(); if (S.d) ldToast(m, 1); });
   }
   function get(k) { return S.d.rows.filter(function (x) { return x.k === k; })[0]; }
   function sentTxt(x) { return x.sent.length ? 'Sent ' + x.sent.map(function (d) { return (day(d) || { s: d }).s; }).join(', ') : 'No message yet'; }
@@ -54,13 +55,13 @@
   function view() {
     if (!S.d) { if (!S.busy && !S.err) setTimeout(load, 0); return card('Countdown', S.err ? '<p class="cdn">Could not load: ' + E(S.err) + '</p><div class="cdf"><button class="cdb" onclick="CDN.reload(this)">Try again</button></div>' : '<p class="cdn">Loading…</p>'); }
     var t = S.d.today, p = day(t), n = next(t), R = S.d.rows, act = R.filter(function (x) { return !x.st; }), due = p ? act.filter(function (x) { return x.sent.indexOf(t) < 0; }) : [], h = '';
-    h += '<div class="grid">' + tile(p ? 'To send today' : 'Next sending day', p ? due.length : (n ? n.s : 'Over'), p ? p.l : (n ? n.l : 'The ₹99 offer ended on 31 Dec'), '', 'hero') + tile('In the list', act.length, 'ad leads still to join', '') + tile('Joined Premium', R.filter(function (x) { return x.st === 'Joined'; }).length, 'of ' + R.length + ' ad leads', '') + '</div>';
-    if (p) h += card('Today’s poster', poster(p)) + card('Send today', due.length ? due.map(function (x) { return line(x, open(x, 'Message', 'p')); }).join('') : '<p class="cdn">' + (act.length ? 'Everyone in the list has today’s message. ' : 'Nobody is in the list yet. Add your ad leads below. ') + (n ? 'Next sending day: ' + n.s + '.' : '') + '</p>');
+    h += '<div class="grid">' + tile(p ? 'To send today' : 'Next sending day', p ? due.length : (n ? n.s : 'Over'), p ? p.l : (n ? n.l : 'The ₹99 offer ended on 31 Dec'), '', 'hero') + tile('In the list', act.length, 'leads still to join', '') + tile('Joined Premium', R.filter(function (x) { return x.st === 'Joined'; }).length, 'of ' + R.length + ' leads', '') + '</div>';
+    if (p) h += card('Today’s poster', poster(p)) + card('Send today', due.length ? due.map(function (x) { return line(x, open(x, 'Message', 'p')); }).join('') : '<p class="cdn">' + (act.length ? 'Everyone in the list has today’s message. ' : 'Nobody is in the list yet. Add leads below. ') + (n ? 'Next sending day: ' + n.s + '.' : '') + '</p>');
     else if (n) h += card('No messages today', '<p class="cdn">Messages go out on 27, 29 and 31 December. Use today to add leads. On ' + n.s + ' each of them appears here with the message ready.</p>') + card('Next poster', poster(n));
-    if (t <= '2026-12-31') h += card('Add ad leads', '<p class="cdn" style="margin:0 0 8px">One person per line: name and mobile, as you see them on Truecaller. No PIN code needed. They are also saved in Leads.</p><textarea class="cdx" id="cdText" rows="4" placeholder="Rahul Verma 98XXXXXX10">' + E(S.text) + '</textarea><div class="cdf"><button class="cdb p" id="cdAdd" onclick="CDN.add(this)">Add to list</button></div>' + (S.note ? '<p class="cdn">' + S.note + '</p>' : ''));
+    if (t <= '2026-12-31') h += card('Add leads', '<p class="cdn" style="margin:0 0 8px">One person per line: name and mobile, as you see them on Truecaller. No PIN code needed. They are also saved in Leads. Every new lead in Leads joins by itself, so use this for older ones.</p><textarea class="cdx" id="cdText" rows="4" placeholder="Rahul Verma 98XXXXXX10">' + E(S.text) + '</textarea><div class="cdf"><button class="cdb p" id="cdAdd" onclick="CDN.add(this)">Add to list</button></div>' + (S.note ? '<p class="cdn">' + S.note + '</p>' : ''));
     var rest = R.filter(function (x) { return due.indexOf(x) < 0; });
     h += card('Everyone else', (rest.length ? rest.map(function (x) { return line(x, x.st === 'STOP' ? '' : open(x, 'Open')); }).join('') : '<p class="cdn">No one here yet.</p>') + '<div class="cdf"><button class="cdb" onclick="CDN.reload(this)">Refresh</button></div>');
-    h += card('Privacy and number safety', '<ul class="cdn" style="padding-left:18px"><li>Only people who enquired from this ad are in the list, and their number is used only for this offer.</li><li>Every message says how to stop. If someone writes STOP or says no, tap <b>Asked to stop</b> at once. It cannot be undone, and the WhatsApp campaign tab will not message them either.</li><li>Do not add numbers from anywhere else, or anyone under 18.</li><li>Send one by one between 10 AM and 7 PM, with a minute between people. Do not use a group or broadcast list.</li><li>These steps follow the DPDP Act’s notice, purpose and withdrawal principles. They are not legal advice.</li></ul>');
+    h += card('Privacy and number safety', '<ul class="cdn" style="padding-left:18px"><li>Only people who enquired with you are in the list, and their number is used only for this offer.</li><li>Every message says how to stop. If someone writes STOP or says no, tap <b>Asked to stop</b> at once. It cannot be undone, and the WhatsApp campaign tab will not message them either.</li><li>Do not add numbers from anywhere else, or anyone under 18.</li><li>Send one by one between 10 AM and 7 PM, with a minute between people. Do not use a group or broadcast list.</li><li>These steps follow the DPDP Act’s notice, purpose and withdrawal principles. They are not legal advice.</li></ul>');
     return h;
   }
   S.reload = load;
@@ -84,7 +85,7 @@
     w.innerHTML = '<div class="cdm"><h3>' + E(x.name) + ' · ' + E(k) + '</h3>' +
       (can ? '<textarea class="cdx" id="cdMsg" rows="14">' + E(MSG[t](x)) + '</textarea><div class="cdf"><button class="cdb p" onclick="CDN.wa()">Open in WhatsApp</button><button class="cdb" onclick="CDN.copyImg(\'' + p.f + '\')">Copy poster</button></div><div id="cdAsk"></div>' : '<p class="cdn">' + E(sentTxt(x)) + (x.st ? ' · ' + E(x.st) : '') + '</p>') +
       '<p class="cdn" style="margin-top:14px">What did they say?</p><div class="cdf" style="margin-top:4px">' +
-      (x.st && x.st !== 'STOP' ? b('resume', 'Put back in the list') : b('joined', 'Took Premium') + b('talk', 'We are talking') + b('invalid', 'Not on WhatsApp')) + b('stop', 'Asked to stop', 'r') + (done ? b('undo', 'Undo today’s “sent”') : '') + '<button class="cdb" onclick="CDN.close()">Close</button></div><div id="cdSure"></div></div>';
+      (x.st && x.st !== 'STOP' ? b('resume', 'Put back in the list') : b('joined', 'Took Premium') + b('talk', 'We are talking') + b('invalid', 'Not on WhatsApp') + b('notad', 'Not for this offer')) + b('stop', 'Asked to stop', 'r') + (done ? b('undo', 'Undo today’s “sent”') : '') + '<button class="cdb" onclick="CDN.close()">Close</button></div><div id="cdSure"></div></div>';
     w.addEventListener('click', function (e) { if (e.target === w) S.close(); }); document.body.appendChild(w);
   };
   S.close = function () { var w = document.getElementById('cdW'); if (w) w.remove(); };
@@ -108,6 +109,7 @@
     if (TAB !== 'countdown') return _render.apply(this, arguments);
     charts.forEach(function (c) { c.destroy(); }); charts = [];
     document.getElementById('view').innerHTML = view();
+    if (S.d && Date.now() - (S.at || 0) > 60000 && !S.busy) { S.at = Date.now(); setTimeout(load, 0); }      // new leads show when the tab is opened again
   };
   S._msg = MSG;
   if (typeof D !== 'undefined' && D) { try { buildShell(); } catch (e) { } }
