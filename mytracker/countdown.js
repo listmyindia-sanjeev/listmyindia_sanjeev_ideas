@@ -1,0 +1,114 @@
+/* List My India™ — Founder Tracker add-on: COUNTDOWN tab for the PIN 201017 ad leads (v1, 26 Dec 2026)
+ * Loaded by dash.html before navgroups.js. Data = POST api=cldList / cldAdd / cldSave (zzzzCountdown.js). Posters: mytracker/countdown/.
+ * Nothing is sent automatically: open the message in WhatsApp, attach the day's poster, send, come back and tap "Yes, sent". */
+(function () {
+  if (typeof TABS === 'undefined' || typeof render !== 'function') return;
+  if (!TABS.some(function (t) { return t[0] === 'countdown'; })) TABS.push(['countdown', 'Countdown']);
+  if (typeof ICON !== 'undefined') ICON.countdown = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>';
+  var LINK = 'https://listmyindia.com/r/P6GMQH';
+  var DAYS = [
+    { d: '2026-12-27', s: '27 Dec', l: '5 days to go', f: 'lmi-5-days-to-go' },
+    { d: '2026-12-29', s: '29 Dec', l: '3 days to go', f: 'lmi-3-days-to-go' },
+    { d: '2026-12-31', s: '31 Dec', l: 'Last day', f: 'lmi-last-day' }];
+  var S = window.CDN = { d: null, busy: false, err: '', text: '', note: '', sel: '' };
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function day(iso) { return DAYS.filter(function (x) { return x.d === iso; })[0]; }
+  function next(iso) { return DAYS.filter(function (x) { return x.d > iso; })[0]; }
+  function hello(x) { var g = String(x.greet || ''); return 'Hello ' + (g && !/\d/.test(g) && !/^(whatsapp|meta|lead|user|unknown|the|shri|new)$/i.test(g) && g.length > 1 ? g + ' ' : '') + 'Ji,'; }
+
+  // ── the three messages
+  var PRICE = '💰 31 December tak: ₹99/month + GST (one-time setup ₹99 + GST)\n📈 1 January se PIN 201017 mein: ₹149/month + GST (setup ₹149 + GST)\n🔒 31 December tak lene par ₹99 ka rate wahi rahega, jab tak subscription active hai';
+  var END = '👉 ' + LINK + '\nMadad chahiye to isi chat mein *HAAN* likhiye.\n\nSanjeev, List My India™ 🇮🇳\n📞 95556 14476\n\n_Aage message nahi chahiye to STOP likh dijiye._';
+  function intro(x) { return x.sent.length ? '' : 'Main Sanjeev, List My India™ se. Aapne Raj Nagar Extension wale hamare ad par enquiry ki thi, isliye yeh message.\n\n'; }
+  var MSG = {
+    '2026-12-27': function (x) { return hello(x) + '\n\n' + intro(x) + '⏳ *₹99 rate ke liye 5 din baaki hain.*\n\nPremium listing mein aapko milta hai:\n✅ Customer ki enquiry seedhe aapko\n✅ Unlimited products aur services, photo ke saath\n✅ Roz ek photo ya 30 second ka video\n\n' + PRICE + '\n\n' + END; },
+    '2026-12-29': function (x) { return hello(x) + '\n\n' + intro(x) + '⏳ *3 din baaki, aur sirf 3 step:*\n\n1️⃣ List My India par register karein\n2️⃣ Apna business add karein\n3️⃣ Premium chunkar payment karein\n\n' + PRICE + '\n\n' + END; },
+    '2026-12-31': function (x) { return hello(x) + '\n\n' + intro(x) + '⏰ *Aaj aakhri din hai, raat 11:59 baje tak.*\n\nAaj Premium lenge to ₹99/month ka rate wahi rahega, jab tak subscription active hai. Kal se PIN 201017 mein naya rate ₹149/month hai.\n\n(GST alag. One-time setup aaj ₹99, kal se ₹149. Free listing free hi rahegi.)\n\n' + END; }
+  };
+
+  var css = document.createElement('style');
+  css.textContent = '.cdb{border:1px solid var(--line);background:#fff;border-radius:18px;padding:9px 15px;font:600 13px Poppins,system-ui,sans-serif;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}.cdb.p{background:#0E7A41;border-color:#0E7A41;color:#fff}.cdb.r{color:var(--bad)}.cdb:disabled{opacity:.5}' +
+    '.cdf{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cdt{display:flex;gap:16px;flex-wrap:wrap}.cdt img{width:220px;max-width:100%;border-radius:10px;display:block}.cdt>div{flex:1;min-width:220px}' +
+    '.cdr{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line);flex-wrap:wrap}.cdr:first-child{border-top:0}.cdr b{font-size:14.5px}.cdr small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}' +
+    '.cdx{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.45 Poppins,system-ui,sans-serif;color:var(--ink);background:#fff}.cdn{font-size:13px;line-height:1.55;color:var(--ink);margin:8px 0 0}.cdn li{margin:4px 0}' +
+    '.cdw{position:fixed;inset:0;background:rgba(5,19,45,.55);z-index:9999;overflow:auto;padding:14px;display:flex}.cdm{background:#fff;border-radius:14px;max-width:560px;width:100%;margin:auto;padding:16px;box-sizing:border-box}.cdm h3{margin:0 0 8px;font-size:16px}';
+  document.head.appendChild(css);
+
+  function call(api, d, ok, bad) {
+    fetch(LMI_API + '?api=' + api, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ tok: TOK, d: JSON.stringify(d || {}) }) })
+      .then(function (r) { return r.json(); }).then(function (o) { if (!o.ok) throw new Error(o.error); return JSON.parse(o.r); })
+      .then(ok, function (e) { bad(String((e && e.message) || 'Network problem. Please try again.')); });
+  }
+  function show() { if (TAB === 'countdown') { var t = document.getElementById('cdText'); if (t) S.text = t.value; render(); } }
+  function load(b) {
+    if (S.busy) return; S.busy = true; S.err = ''; if (b) b.disabled = true;
+    call('cldList', null, function (x) { S.busy = false; S.d = x; show(); }, function (m) { S.busy = false; S.err = m; show(); if (S.d) ldToast(m, 1); });
+  }
+  function get(k) { return S.d.rows.filter(function (x) { return x.k === k; })[0]; }
+  function sentTxt(x) { return x.sent.length ? 'Sent ' + x.sent.map(function (d) { return (day(d) || { s: d }).s; }).join(', ') : 'No message yet'; }
+  function line(x, btn) { return '<div class="cdr"><div><b>' + E(x.name) + '</b><small>' + E(x.k) + (x.sr ? ' · Lead #' + x.sr : '') + ' · ' + E(sentTxt(x)) + (x.st ? ' · ' + E(x.st) : '') + '</small></div><div class="cdf" style="margin:0">' + btn + '</div></div>'; }
+  function open(x, label, cls) { return '<button class="cdb ' + (cls || '') + '" onclick="CDN.open(\'' + x.k + '\')">' + label + '</button>'; }
+  function poster(p) {
+    return '<div class="cdt"><img src="countdown/' + p.f + '.jpg" alt="Poster: ' + p.l + '"><div><p class="cdn" style="margin:0"><b>' + p.s + ': ' + p.l + '</b><br>Save this poster once, then attach the same one in each chat.</p><div class="cdf"><a class="cdb" href="countdown/' + p.f + '.jpg" download="' + p.f + '.jpg">Save poster</a><button class="cdb" onclick="CDN.copyImg(\'' + p.f + '\')">Copy poster</button></div><p class="cdn">On a computer, Copy poster lets you paste it straight into the WhatsApp chat.</p></div></div>';
+  }
+  function view() {
+    if (!S.d) { if (!S.busy && !S.err) setTimeout(load, 0); return card('Countdown', S.err ? '<p class="cdn">Could not load: ' + E(S.err) + '</p><div class="cdf"><button class="cdb" onclick="CDN.reload(this)">Try again</button></div>' : '<p class="cdn">Loading…</p>'); }
+    var t = S.d.today, p = day(t), n = next(t), R = S.d.rows, act = R.filter(function (x) { return !x.st; }), due = p ? act.filter(function (x) { return x.sent.indexOf(t) < 0; }) : [], h = '';
+    h += '<div class="grid">' + tile(p ? 'To send today' : 'Next sending day', p ? due.length : (n ? n.s : 'Over'), p ? p.l : (n ? n.l : 'The ₹99 offer ended on 31 Dec'), '', 'hero') + tile('In the list', act.length, 'ad leads still to join', '') + tile('Joined Premium', R.filter(function (x) { return x.st === 'Joined'; }).length, 'of ' + R.length + ' ad leads', '') + '</div>';
+    if (p) h += card('Today’s poster', poster(p)) + card('Send today', due.length ? due.map(function (x) { return line(x, open(x, 'Message', 'p')); }).join('') : '<p class="cdn">' + (act.length ? 'Everyone in the list has today’s message. ' : 'Nobody is in the list yet. Add your ad leads below. ') + (n ? 'Next sending day: ' + n.s + '.' : '') + '</p>');
+    else if (n) h += card('No messages today', '<p class="cdn">Messages go out on 27, 29 and 31 December. Use today to add leads. On ' + n.s + ' each of them appears here with the message ready.</p>') + card('Next poster', poster(n));
+    if (t <= '2026-12-31') h += card('Add ad leads', '<p class="cdn" style="margin:0 0 8px">One person per line: name and mobile, as you see them on Truecaller. No PIN code needed. They are also saved in Leads.</p><textarea class="cdx" id="cdText" rows="4" placeholder="Rahul Verma 98XXXXXX10">' + E(S.text) + '</textarea><div class="cdf"><button class="cdb p" id="cdAdd" onclick="CDN.add(this)">Add to list</button></div>' + (S.note ? '<p class="cdn">' + S.note + '</p>' : ''));
+    var rest = R.filter(function (x) { return due.indexOf(x) < 0; });
+    h += card('Everyone else', (rest.length ? rest.map(function (x) { return line(x, x.st === 'STOP' ? '' : open(x, 'Open')); }).join('') : '<p class="cdn">No one here yet.</p>') + '<div class="cdf"><button class="cdb" onclick="CDN.reload(this)">Refresh</button></div>');
+    h += card('Privacy and number safety', '<ul class="cdn" style="padding-left:18px"><li>Only people who enquired from this ad are in the list, and their number is used only for this offer.</li><li>Every message says how to stop. If someone writes STOP or says no, tap <b>Asked to stop</b> at once. It cannot be undone, and the WhatsApp campaign tab will not message them either.</li><li>Do not add numbers from anywhere else, or anyone under 18.</li><li>Send one by one between 10 AM and 7 PM, with a minute between people. Do not use a group or broadcast list.</li><li>These steps follow the DPDP Act’s notice, purpose and withdrawal principles. They are not legal advice.</li></ul>');
+    return h;
+  }
+  S.reload = load;
+  S.add = function (b) {
+    var L = document.getElementById('cdText').value.split('\n').filter(function (x) { return x.trim(); }), T = { added: 0, already: [], stopped: [], bad: [] }; if (!L.length) { ldToast('Paste at least one name and mobile', 1); return; }
+    b.disabled = true; var total = L.length;
+    (function go() {
+      b.textContent = 'Adding ' + (total - L.length) + ' of ' + total + '…'; var part = L.slice(0, 5);
+      call('cldAdd', { text: part.join('\n') }, function (x) {
+        S.d = x; T.added += x.res.added; ['already', 'stopped', 'bad'].forEach(function (k) { T[k] = T[k].concat(x.res[k]); }); L = L.slice(5);
+        if (L.length) return go();
+        S.note = T.added + ' added.' + (T.already.length ? ' Already in the list: ' + E(T.already.join(', ')) + '.' : '') + (T.stopped.length ? ' Not added, they asked to stop: ' + E(T.stopped.join(', ')) + '.' : '') + (T.bad.length ? ' No valid mobile found, still in the box: ' + T.bad.length + '.' : '');
+        document.getElementById('cdText') && (document.getElementById('cdText').value = T.bad.join('\n')); S.text = T.bad.join('\n'); show();
+      }, function (m) { S.note = T.added + ' added, then it stopped: ' + E(m) + ' The rest are still in the box.'; var el = document.getElementById('cdText'); if (el) el.value = L.join('\n'); S.text = L.join('\n'); show(); });
+    })();
+  };
+  S.open = function (k) {
+    var x = get(k), t = S.d.today, p = day(t), can = p && !x.st && x.sent.indexOf(t) < 0, done = x.sent.indexOf(t) >= 0; S.close(); if (!x) return;
+    var b = function (a, l, c) { return '<button class="cdb ' + (c || '') + '" onclick="CDN.act(\'' + a + '\',this)">' + l + '</button>'; };
+    var w = document.createElement('div'); w.className = 'cdw'; w.id = 'cdW'; S.sel = k;
+    w.innerHTML = '<div class="cdm"><h3>' + E(x.name) + ' · ' + E(k) + '</h3>' +
+      (can ? '<textarea class="cdx" id="cdMsg" rows="14">' + E(MSG[t](x)) + '</textarea><div class="cdf"><button class="cdb p" onclick="CDN.wa()">Open in WhatsApp</button><button class="cdb" onclick="CDN.copyImg(\'' + p.f + '\')">Copy poster</button></div><div id="cdAsk"></div>' : '<p class="cdn">' + E(sentTxt(x)) + (x.st ? ' · ' + E(x.st) : '') + '</p>') +
+      '<p class="cdn" style="margin-top:14px">What did they say?</p><div class="cdf" style="margin-top:4px">' +
+      (x.st && x.st !== 'STOP' ? b('resume', 'Put back in the list') : b('joined', 'Took Premium') + b('talk', 'We are talking') + b('invalid', 'Not on WhatsApp')) + b('stop', 'Asked to stop', 'r') + (done ? b('undo', 'Undo today’s “sent”') : '') + '<button class="cdb" onclick="CDN.close()">Close</button></div><div id="cdSure"></div></div>';
+    w.addEventListener('click', function (e) { if (e.target === w) S.close(); }); document.body.appendChild(w);
+  };
+  S.close = function () { var w = document.getElementById('cdW'); if (w) w.remove(); };
+  S.wa = function () {
+    window.open('https://wa.me/91' + S.sel + '?text=' + encodeURIComponent(document.getElementById('cdMsg').value), '_blank', 'noopener');
+    document.getElementById('cdAsk').innerHTML = '<p class="cdn">Attach the poster in WhatsApp and send. Did it go?</p><div class="cdf" style="margin-top:4px"><button class="cdb p" onclick="CDN.act(\'sent\',this)">Yes, sent</button><button class="cdb" onclick="CDN.close()">Not sent</button></div>';
+  };
+  S.act = function (a, b, sure) {
+    if (a === 'stop' && !sure) { document.getElementById('cdSure').innerHTML = '<p class="cdn">This is final: they will not be messaged again.</p><div class="cdf" style="margin-top:4px"><button class="cdb r" onclick="CDN.act(\'stop\',this,1)">Yes, stop messages</button></div>'; return; }
+    b.disabled = true;
+    call('cldSave', { k: S.sel, act: a }, function (x) { S.d = x; S.close(); show(); ldToast('Saved ✓'); }, function (m) { b.disabled = false; ldToast(m, 1); });
+  };
+  S.copyImg = function (f) {
+    var bad = function () { ldToast('This browser cannot copy pictures. Use Save poster.', 1); };
+    if (!window.ClipboardItem || !navigator.clipboard) return bad();
+    var png = fetch('countdown/' + f + '.jpg').then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (i) { var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); return new Promise(function (ok) { c.toBlob(ok, 'image/png'); }); });
+    try { navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(function () { ldToast('Poster copied. Paste it in the chat.'); }, bad); } catch (e) { bad(); }
+  };
+  var _render = render;
+  render = function () {
+    if (TAB !== 'countdown') return _render.apply(this, arguments);
+    charts.forEach(function (c) { c.destroy(); }); charts = [];
+    document.getElementById('view').innerHTML = view();
+  };
+  S._msg = MSG;
+  if (typeof D !== 'undefined' && D) { try { buildShell(); } catch (e) { } }
+})();
