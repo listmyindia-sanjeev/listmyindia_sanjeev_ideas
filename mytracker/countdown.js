@@ -30,7 +30,7 @@
   var css = document.createElement('style');
   css.textContent = '.cdb{border:1px solid var(--line);background:#fff;border-radius:18px;padding:9px 15px;font:600 13px Poppins,system-ui,sans-serif;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}.cdb.p{background:#0E7A41;border-color:#0E7A41;color:#fff}.cdb.r{color:var(--bad)}.cdb:disabled{opacity:.5}' +
     '.cdf{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cdt{display:flex;gap:16px;flex-wrap:wrap}.cdt img{width:220px;max-width:100%;border-radius:10px;display:block}.cdt>div{flex:1;min-width:220px}' +
-    '.cdr{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line);flex-wrap:wrap}.cdr:first-child{border-top:0}.cdr b{font-size:14.5px}.cdr small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}' +
+    '.cdrow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line);flex-wrap:wrap}.cdrow:first-child{border-top:0}.cdrow b{font-size:14.5px}.cdrow small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}' +
     '.cdx{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.45 Poppins,system-ui,sans-serif;color:var(--ink);background:#fff}.cdn{font-size:13px;line-height:1.55;color:var(--ink);margin:8px 0 0}.cdn li{margin:4px 0}' +
     '.cdw{position:fixed;inset:0;background:rgba(5,19,45,.55);z-index:9999;overflow:auto;padding:14px;display:flex}.cdm{background:#fff;border-radius:14px;max-width:560px;width:100%;margin:auto;padding:16px;box-sizing:border-box}.cdm h3{margin:0 0 8px;font-size:16px}';
   document.head.appendChild(css);
@@ -47,7 +47,7 @@
   }
   function get(k) { return S.d.rows.filter(function (x) { return x.k === k; })[0]; }
   function sentTxt(x) { return x.sent.length ? 'Sent ' + x.sent.map(function (d) { return (day(d) || { s: d }).s; }).join(', ') : 'No message yet'; }
-  function line(x, btn) { return '<div class="cdr"><div><b>' + E(x.name) + '</b><small>' + E(x.k) + (x.sr ? ' · Lead #' + x.sr : '') + ' · ' + E(sentTxt(x)) + (x.st ? ' · ' + E(x.st) : '') + '</small></div><div class="cdf" style="margin:0">' + btn + '</div></div>'; }
+  function line(x, btn) { return '<div class="cdrow"><div><b>' + E(x.name) + '</b><small>' + E(x.k) + (x.sr ? ' · Lead #' + x.sr : '') + ' · ' + E(sentTxt(x)) + (x.st ? ' · ' + E(x.st) : '') + '</small></div><div class="cdf" style="margin:0">' + btn + '</div></div>'; }
   function open(x, label, cls) { return '<button class="cdb ' + (cls || '') + '" onclick="CDN.open(\'' + x.k + '\')">' + label + '</button>'; }
   function poster(p) {
     return '<div class="cdt"><img src="countdown/' + p.f + '.jpg" alt="Poster: ' + p.l + '"><div><p class="cdn" style="margin:0"><b>' + p.s + ': ' + p.l + '</b><br>Save this poster once, then attach the same one in each chat.</p><div class="cdf"><a class="cdb" href="countdown/' + p.f + '.jpg" download="' + p.f + '.jpg">Save poster</a><button class="cdb" onclick="CDN.copyImg(\'' + p.f + '\')">Copy poster</button></div><p class="cdn">On a computer, Copy poster lets you paste it straight into the WhatsApp chat.</p></div></div>';
