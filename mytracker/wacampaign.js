@@ -153,7 +153,7 @@
   function shareLink(u) { var b = shareBlock(u); return b ? b.split('\n').pop() : CFG.share; }
   function wall(u) { return J(greet(u), 'Kya aap *List My India™* 🇮🇳 ke *Wall of Fame* par hain? 👀\nKhud dekhiye: www.listedhokya.com', 'Apna badge mil jaye to screenshot zaroor bhejiye. Nahi mila? Bas reply kijiye, hum help karenge.') + sign(u) + FOOT; }
   // ready-made answer for "nahi mila" (button in the message window; not a step, so nothing is marked as sent)
-  function notOnWall(u) { return J('Koi baat nahi ji 😊', 'Apna badge yahan 1 minute mein banaiye:\n' + shareLink(u), 'Apni clear photo ya logo bhi yahin WhatsApp par bhej dijiye, hum Wall of Fame ke liye dekh lenge.'); }
+  function notOnWall(u) { return J('Koi baat nahi ji 😊', 'Apna badge yahan 1 minute mein banaiye:\n' + shareLink(u), 'Upar apni photo ya logo lagaiye, phir wahin neeche "Put me on the Wall of Fame" dabaiye. Hum dekhkar use Wall of Fame par lagate hain.'); }
   var T = {
     N: {
       'w': function (u) { return J(greet(u), '*List My India™* 🇮🇳 ka *Wall of Fame* dekha? 👀\nAapke jaise local business owners yahan hain: www.listedhokya.com', 'Aapka bhi business hai? Listing *FREE* hai. Bas reply kijiye, hum help karenge.') + sign(u) + FOOT; },
