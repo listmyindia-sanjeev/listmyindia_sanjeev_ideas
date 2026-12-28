@@ -151,12 +151,12 @@
   function biz(u) { return (u.biz && u.biz.name) ? '*' + u.biz.name + '*' : 'aapka business'; }
   var ASK = 'Kya main aapko aapke account se jude kaam ke updates (jaise referral code, listing ki jaankari) WhatsApp par bhej sakta hoon?\n\nHaan ke liye *YES* likhiye, nahi ke liye *STOP* 🙏';
   function shareLink(u) { var b = shareBlock(u); return b ? b.split('\n').pop() : CFG.share; }
-  function wall(u) { return J(greet(u), 'Kya aap *List My India™* 🇮🇳 ke *Wall of Fame* par hain? 👀\nKhud dekhiye: www.listedhokya.com', 'Apna badge mil jaye to screenshot zaroor bhejiye. Nahi mila? Bas reply kijiye, hum help karenge.') + sign(u) + FOOT; }
+  function wall(u) { return J(greet(u), 'Kya aap *List My India™* 🇮🇳 ke *Wall of Fame* par hain? 👀\nKhud dekhiye: https://www.listedhokya.com', 'Apna badge mil jaye to screenshot zaroor bhejiye. Nahi mila? Bas reply kijiye, hum help karenge.') + sign(u) + FOOT; }
   // ready-made answer for "nahi mila" (button in the message window; not a step, so nothing is marked as sent)
   function notOnWall(u) { return J('Koi baat nahi ji 😊', 'Apna badge yahan 1 minute mein banaiye:\n' + shareLink(u), 'Upar apni photo ya logo lagaiye, phir wahin neeche "Put me on the Wall of Fame" dabaiye. Hum dekhkar use Wall of Fame par lagate hain.'); }
   var T = {
     N: {
-      'w': function (u) { return J(greet(u), '*List My India™* 🇮🇳 ka *Wall of Fame* dekha? 👀\nAapke jaise local business owners yahan hain: www.listedhokya.com', 'Aapka bhi business hai? Listing *FREE* hai. Bas reply kijiye, hum help karenge.') + sign(u) + FOOT; },
+      'w': function (u) { return J(greet(u), '*List My India™* 🇮🇳 ka *Wall of Fame* dekha? 👀\nAapke jaise local business owners yahan hain: https://www.listedhokya.com', 'Aapka bhi business hai? Listing *FREE* hai. Bas reply kijiye, hum help karenge.') + sign(u) + FOOT; },
       '1': function (u) { return J(greet(u), 'Main Sanjeev, *List My India™* 🇮🇳 se. Aapne hamare platform par register kiya tha, isliye yeh ek chhota welcome message hai.', 'List My India aapke area ke local businesses ko online dikhane ka platform hai — listing *bilkul FREE* hai.', ASK); },
       '1b': function (u) { return J(greet(u), 'Pichhle message mein maine puchha tha ki kya aap List My India ke updates WhatsApp par lena chahenge. Haan ke liye *YES*, nahi ke liye *STOP* likh dijiye.', 'Agar koi jawab nahi aata to main dobara message nahi karunga. 🙏') + FOOT; },
       '2': function (u) { return J(greet(u) + ' Shukriya! 🙏', refBlock(u), 'Is link se koi bhi List My India join kare to aapko points milte hain:\n▸ Har join par *10 points*\n▸ Aapke refer kiye business ke *paid listing* lene par *990 points* (10 points = ₹1)\n▸ Points ka upyog programme ke terms ke anusaar', 'Family, friends aur local dukandaaron ke saath share kijiye.') + sign(u) + FOOT; },
