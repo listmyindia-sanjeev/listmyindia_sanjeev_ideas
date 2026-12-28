@@ -12,7 +12,7 @@
 
   // ───────────────────────── settings (change here, then re-run the installer or edit wacampaign.js on GitHub) ─────────────────────────
   var CFG = {
-    refBase: 'https://listmyindia.com/r/', site: 'https://listmyindia.com', share: 'https://listmyindia.org/share/',
+    refBase: 'https://listmyindia.com/r/', site: 'https://listmyindia.com', share: 'https://www.listedhokya.com/share/',   // badge maker, moved 28 Dec 2026 (the old listmyindia.org/share address forwards to it)
     waChannel: 'https://whatsapp.com/channel/0029VaaUvSC4SpkFuG5MTy27', instagram: 'https://www.instagram.com/listmyindia',   // national WhatsApp channel + Instagram
     requireYes: true,                       // true = promotional steps only after the person replies YES (recommended under DPDP)
     ramp: [[3, 10], [7, 15], [9999, 25]],   // [up to campaign day, messages per day]: days 1-3 = 10, 4-7 = 15, then 25
@@ -24,9 +24,9 @@
   };
   var SEG = { N: 'New user · no listing', F: 'Free listing', P: 'Paid listing' };
   var SEQ = {
-    N: [['1', 0, 'Intro + permission'], ['1b', 4, 'Gentle reminder'], ['2', 0, 'Referral code & points'], ['3', 3, 'Free-listing how-to + WhatsApp channel'], ['4', 4, 'Premium (LMI Star) + Instagram'], ['5', 6, 'Check-in, close + both channels']],
-    F: [['1', 0, 'Congrats + permission'], ['1b', 4, 'Gentle reminder'], ['2', 0, 'Profile link & share kit'], ['3', 4, 'Upgrade to LMI Star + WhatsApp channel'], ['4', 6, 'Referral earnings + Instagram'], ['5', 7, 'Check-in, close + both channels']],
-    P: [['1', 0, 'Thanks + permission'], ['1b', 4, 'Gentle reminder'], ['2', 0, 'Profile link & share kit'], ['3', 5, 'Referral earnings + WhatsApp channel'], ['4', 14, 'Feedback ask + Instagram']]
+    N: [['1', 0, 'Intro + permission'], ['1b', 4, 'Gentle reminder'], ['2', 0, 'Referral code & points'], ['3', 3, 'Free-listing how-to + WhatsApp channel'], ['w', 3, 'Wall of Fame: have a look'], ['4', 4, 'Premium (LMI Star) + Instagram'], ['5', 6, 'Check-in, close + both channels']],
+    F: [['1', 0, 'Congrats + permission'], ['1b', 4, 'Gentle reminder'], ['2', 0, 'Profile link & share kit'], ['w', 3, 'Wall of Fame: are you on it?'], ['3', 4, 'Upgrade to LMI Star + WhatsApp channel'], ['4', 6, 'Referral earnings + Instagram'], ['5', 7, 'Check-in, close + both channels']],
+    P: [['1', 0, 'Thanks + permission'], ['1b', 4, 'Gentle reminder'], ['2', 0, 'Profile link & share kit'], ['w', 3, 'Wall of Fame: are you on it?'], ['3', 5, 'Referral earnings + WhatsApp channel'], ['4', 14, 'Feedback ask + Instagram']]
   };
 
   // ───────────────────────── small helpers ─────────────────────────
@@ -64,6 +64,7 @@
     for (var i = 0; i < seq.length; i++) {
       var id = seq[i][0], gap = seq[i][1];
       if (steps.indexOf(seg + id) >= 0) continue;
+      if (id === 'w' && steps.some(function (t) { return /^.[5w]$/.test(t); })) continue;   // once per person, and never after the closing message
       if (id === '1') { if (any1 || s.consent === 'YES') continue; return { id: id, due: maxD(u.joined, W.d.start), prio: 2, label: seq[i][2] }; }
       if (id === '1b') {
         if (yes) continue;
@@ -149,8 +150,13 @@
   function J() { return Array.prototype.filter.call(arguments, function (x) { return x; }).join('\n\n'); }
   function biz(u) { return (u.biz && u.biz.name) ? '*' + u.biz.name + '*' : 'aapka business'; }
   var ASK = 'Kya main aapko aapke account se jude kaam ke updates (jaise referral code, listing ki jaankari) WhatsApp par bhej sakta hoon?\n\nHaan ke liye *YES* likhiye, nahi ke liye *STOP* 🙏';
+  function shareLink(u) { var b = shareBlock(u); return b ? b.split('\n').pop() : CFG.share; }
+  function wall(u) { return J(greet(u), 'Kya aap *List My India™* 🇮🇳 ke *Wall of Fame* par hain? 👀\nKhud dekhiye: www.listedhokya.com', 'Apna badge mil jaye to screenshot zaroor bhejiye. Nahi mila? Bas reply kijiye, hum help karenge.') + sign(u) + FOOT; }
+  // ready-made answer for "nahi mila" (button in the message window; not a step, so nothing is marked as sent)
+  function notOnWall(u) { return J('Koi baat nahi ji 😊', 'Apna badge yahan 1 minute mein banaiye:\n' + shareLink(u), 'Apni clear photo ya logo bhi yahin WhatsApp par bhej dijiye, hum Wall of Fame ke liye dekh lenge.'); }
   var T = {
     N: {
+      'w': function (u) { return J(greet(u), '*List My India™* 🇮🇳 ka *Wall of Fame* dekha? 👀\nAapke jaise local business owners yahan hain: www.listedhokya.com', 'Aapka bhi business hai? Listing *FREE* hai. Bas reply kijiye, hum help karenge.') + sign(u) + FOOT; },
       '1': function (u) { return J(greet(u), 'Main Sanjeev, *List My India™* 🇮🇳 se. Aapne hamare platform par register kiya tha, isliye yeh ek chhota welcome message hai.', 'List My India aapke area ke local businesses ko online dikhane ka platform hai — listing *bilkul FREE* hai.', ASK); },
       '1b': function (u) { return J(greet(u), 'Pichhle message mein maine puchha tha ki kya aap List My India ke updates WhatsApp par lena chahenge. Haan ke liye *YES*, nahi ke liye *STOP* likh dijiye.', 'Agar koi jawab nahi aata to main dobara message nahi karunga. 🙏') + FOOT; },
       '2': function (u) { return J(greet(u) + ' Shukriya! 🙏', refBlock(u), 'Is link se koi bhi List My India join kare to aapko points milte hain:\n▸ Har join par *10 points*\n▸ Aapke refer kiye business ke *paid listing* lene par *990 points* (10 points = ₹1)\n▸ Points ka upyog programme ke terms ke anusaar', 'Family, friends aur local dukandaaron ke saath share kijiye.') + sign(u) + FOOT; },
@@ -159,6 +165,7 @@
       '5': function (u) { return J(greet(u), 'Bas ek aakhri check-in — List My India ke baare mein koi sawaal ho to reply kijiye.', 'Updates ke liye aap yahan follow kar sakte hain:\n📢 WhatsApp Channel: ' + CFG.waChannel + '\n📸 Instagram: ' + CFG.instagram, 'Aage se main tabhi message karunga jab aap bataayenge. Dhanyavaad! 🙏') + FOOT; }
     },
     F: {
+      'w': wall, 'wr': notOnWall,
       '1': function (u) { return J(greet(u), 'Badhai ho! 🎉 ' + biz(u) + ' *List My India™* 🇮🇳 par listed hai. Main Sanjeev, List My India se.', ASK); },
       '1b': function (u) { return T.N['1b'](u); },
       '2': function (u) { return J(greet(u) + ' Shukriya! 🙏', profileBlock(u), shareBlock(u), refBlock(u) ? refBlock(u) + '\nIs link se koi join kare to *10 points* milte hain.' : '') + sign(u) + FOOT; },
@@ -167,6 +174,7 @@
       '5': function (u) { return T.N['5'](u); }
     },
     P: {
+      'w': wall, 'wr': notOnWall,
       '1': function (u) { return J(greet(u), 'Aapne ' + biz(u) + ' ke liye *List My India™* 🇮🇳 ka paid plan liya — bahut shukriya! 🙏 Main Sanjeev, List My India se.', ASK); },
       '1b': function (u) { return T.N['1b'](u); },
       '2': function (u) { return J(greet(u) + ' Shukriya! 🙏', profileBlock(u), shareBlock(u), 'Page par photos, services aur offers update karte rahiye — isse customers ka bharosa badhta hai.') + sign(u) + FOOT; },
@@ -377,12 +385,13 @@
       '<div class="wcs">' + segChip(u.seg) + statusChip(u) + (u.biz && u.biz.name ? E(u.biz.name) + ' · ' : '') + 'joined ' + fD(u.joined) + (u.pins ? ' · PIN ' + E(u.pins) : '') + '</div>' +
       (s.steps ? '<div class="wcnote">Sent so far: ' + E(s.steps.replace(/,/g, ', ')) + (s.lastSent ? ' · last ' + fD(s.lastSent) : '') + '</div>' : '') +
       (off ? '<div class="wcwarn"><b>Do not message this person.</b> ' + E(s.status) + '</div>' : '') +
-      (id ? '<div class="wcnote">Step ' + stepNo(u.seg, id) + ' of ' + SEQ[u.seg].length + ' — <b>' + E(stepLabel(u.seg, id)) + '</b>' + (CFG.requireYes && id !== '1' && id !== '1b' && s.consent !== 'YES' ? ' <span style="color:#B3261E">(they have not said YES yet)</span>' : '') + ' · edit freely before sending</div>' +
+      (id ? '<div class="wcnote">' + (id === 'wr' ? '<b>Reply: badge maker link</b>' : 'Step ' + stepNo(u.seg, id) + ' of ' + SEQ[u.seg].length + ' — <b>' + E(stepLabel(u.seg, id)) + '</b>') + (CFG.requireYes && id !== 'wr' && id !== '1' && id !== '1b' && s.consent !== 'YES' ? ' <span style="color:#B3261E">(they have not said YES yet)</span>' : '') + ' · edit freely before sending</div>' +
         '<textarea id="wcTx">' + E(txt) + '</textarea>' +
         '<div class="wcbar"><button class="wcb pri" id="wcGo"' + (off ? ' disabled' : '') + ' onclick="WAC.wa(\'' + E(uid) + '\')">Open in WhatsApp</button><button class="wcb" onclick="WAC.copy()">Copy text</button></div>' +
         '<div id="wcAsk"></div>' : '<div class="wcnote">No further message is due for this person.</div>') +
       '<div class="wcnote" style="margin-top:12px">When they reply:</div><div class="wcbar" style="margin-top:0">' +
       '<button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'yes\')">✅ They said YES</button><button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'replied\')">💬 Replied — I’ll talk</button>' +
+      (u.seg !== 'N' && /(^|,).w(,|$)/.test(s.steps || '') && !off ? '<button class="wcb" onclick="WAC.open(\'' + E(uid) + '\',\'wr\')">🔎 Not on the wall: send badge link</button>' : '') +
       '<button class="wcb bad" onclick="WAC.act(\'' + E(uid) + '\',\'stop\')">🛑 STOP / not interested</button><button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'invalid\')">Not on WhatsApp</button>' +
       (/^(Paused|Replied|Not on)/.test(s.status || '') ? '<button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'resume\')">▶ Resume</button>' : '<button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'pause\')">⏸ Pause</button>') +
       (s.steps ? '<button class="wcb" onclick="WAC.act(\'' + E(uid) + '\',\'undo\')">↩ Undo last “sent”</button>' : '') +
@@ -401,7 +410,7 @@
     if (wait > 0 && !confirm('Please wait about ' + wait + ' more seconds before the next message (keeps your number safe). Send now anyway?')) return;
     window.open('https://wa.me/91' + u.mobile + '?text=' + encodeURIComponent(t.value), '_blank', 'noopener');
     var a = document.getElementById('wcAsk');
-    if (a) a.innerHTML = '<div class="wcwarn">Did you send it in WhatsApp?<div class="wcbar"><button class="wcb pri" onclick="WAC.sent(\'' + E(uid) + '\')">✅ Yes, sent</button><button class="wcb" onclick="document.getElementById(\'wcAsk\').innerHTML=\'\'">Not sent</button></div></div>';
+    if (a && W.sel.id !== 'wr') a.innerHTML = '<div class="wcwarn">Did you send it in WhatsApp?<div class="wcbar"><button class="wcb pri" onclick="WAC.sent(\'' + E(uid) + '\')">✅ Yes, sent</button><button class="wcb" onclick="document.getElementById(\'wcAsk\').innerHTML=\'\'">Not sent</button></div></div>';
   };
   W.sent = function (uid) {
     var sel = W.sel; if (!sel || !sel.id) return;
