@@ -49,6 +49,7 @@
     Object.keys(by).forEach(function (k) { var L = by[k].sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }), a = L.filter(function (r) { return r[0] <= lim; }).pop(); if (a) t = (t || 0) + Math.max(0, L[L.length - 1][3] - a[3]); }); return t;
   }
   function why(pf, e) {
+    if (/rateMax|too many times/i.test(e)) return 'Google asked the tracker to slow down. Wait 10 minutes, then tap Update.';
     if (pf === 'li') return 'LinkedIn needs one more permission before it shows figures for a personal profile.';
     if (pf === 'gbp') return /SERVICE_DISABLED|has not been used|disabled/i.test(e) ? 'One Google switch is still off: <a target="_blank" rel="noopener" href="https://console.cloud.google.com/apis/library/businessprofileperformance.googleapis.com?project=lmi-gbp-poster">open it and tap Enable</a> (sign in as listmyindia@gmail.com).' : esc(e);
     if (pf === 'th' && /permission|scope|OAuth|\b(400|403|500)\b/i.test(e)) return 'Threads needs the extra permission "threads_manage_insights".'; return esc(e);
