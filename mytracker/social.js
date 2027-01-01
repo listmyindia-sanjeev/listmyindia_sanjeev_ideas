@@ -30,9 +30,16 @@
       .then(function (r) { return r.json(); }).then(function (o) { if (!o.ok) throw new Error(o.error); ok(JSON.parse(o.r)); }).catch(function (e) { bad(String((e && e.message) || 'Network problem, please try again')); });
   }
   function paint() { if (TAB === 'social') render(); }
+  var SLOW = ['yt', 'th', 'lip', 'gbp'];      // read by the posting script, up to 10 minutes after Update
+  function ask() { var s = S.d && st('_ask'); return s && Date.now() - s[4] < 25 * 6e4 ? s[4] : 0; }
+  function wait() { var a = ask(); return a ? SLOW.filter(function (k) { var s = st(k); return !s || s[4] < a; }) : []; }
+  function poll() {       // after Update: look again every 90 seconds until every platform has been read
+    clearTimeout(S.tm); if (!wait().length) return;
+    S.tm = setTimeout(function () { if (TAB !== 'social' || S.busy || document.hidden) return poll(); call('socData', function (x) { S.d = x; var f = document.activeElement; if (!S.show && !(f && /INPUT|SELECT/.test(f.tagName))) paint(); poll(); }, poll); }, 9e4);
+  }
   function load(fresh) {
     if (S.busy) return; S.began = S.busy = true; S.err = ''; paint();
-    call(fresh ? 'socRefresh' : 'socData', function (x) { S.busy = false; S.d = x; paint(); if (!fresh && Date.now() - x.at > 4.5 * 36e5) load(1); }, function (m) { S.busy = false; S.err = m; paint(); });
+    call(fresh ? 'socRefresh' : 'socData', function (x) { S.busy = false; S.d = x; paint(); poll(); if (!fresh && Date.now() - x.at > 4.5 * 36e5) load(1); }, function (m) { S.busy = false; S.err = m; paint(); });
   }
   var KD = function (ms) { return new Date(ms + 198e5).toISOString().slice(0, 10); };
   function span() {
@@ -42,6 +49,9 @@
   function inSpan(all) { var s = span(); return (S.d.posts || []).filter(function (p) { var k = KD(p[3] || 0); return (!S.biz || (p[15] || []).indexOf(S.biz) >= 0) && (all || !S.pf || p[1] === S.pf) && (all || !S.kind || p[2] === S.kind) && k >= s[0] && k <= s[1]; }); }
   function sum(L, i) { var t = null; L.forEach(function (p) { if (p[i] !== null) t = (t || 0) + p[i]; }); return t; }
   function dl(ms) { return new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }); }
+  function tm(ms) { return new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }); }
+  // what a platform does not give us
+  var LESS = { fb: 'Meta gives no likes or comments here', li: 'read once a day', gbp: 'Google gives only the total for the profile' };
   function st(pf) { return (S.d.st || []).filter(function (s) { return s[0] === pf; })[0]; }
   function gbp() { if (S.biz) return null; var s = st('gbp'), x = [], r = span(); try { x = JSON.parse((s && s[3]) || '[]'); } catch (e) { } if (!x.length) return null; var o = [0, 0, 0, 0]; x.forEach(function (d) { if (d[0] >= r[0] && d[0] <= r[1]) for (var i = 0; i < 4; i++) o[i] += d[i + 1]; }); return o; }
   function gain(pf) { if (S.biz) return null;      // views added in about 7 days, from the daily totals; only for platforms measured on both days
@@ -49,7 +59,7 @@
     Object.keys(by).forEach(function (k) { var L = by[k].sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }), a = L.filter(function (r) { return r[0] <= lim; }).pop(); if (a) t = (t || 0) + Math.max(0, L[L.length - 1][3] - a[3]); }); return t;
   }
   function why(pf, e) {
-    if (/rateMax|too many times/i.test(e)) return 'Google asked the tracker to slow down. Wait 10 minutes, then tap Update.';
+    if (/rateMax|too many times|too much traffic/i.test(e)) return 'Google refused the last reading because of too much traffic. The figures shown are from the reading before. It tries again every hour.';
     if (pf === 'li') return 'LinkedIn needs one more permission for a personal profile: <a target="_blank" rel="noopener" href="https://script.google.com/macros/s/AKfycbyEOztYIbUPYcxNhjnPyu0WMa5FHBFr29TDzqvSG1OLyv_XjduPw-YXxa8INwTP1QKaMA/exec?lipage=connect&stats=1">open this and tap Allow</a>. If LinkedIn refuses, nothing changes.';
     if (pf === 'gbp') return /SERVICE_DISABLED|has not been used|disabled/i.test(e) ? 'One Google switch is still off: <a target="_blank" rel="noopener" href="https://console.cloud.google.com/apis/library/businessprofileperformance.googleapis.com?project=lmi-gbp-poster">open it and tap Enable</a> (sign in as listmyindia@gmail.com).' : esc(e);
     if (pf === 'th' && /permission|scope|OAuth|\b(400|403|500)\b/i.test(e)) return 'Threads needs the extra permission "threads_manage_insights".'; return esc(e);
@@ -64,7 +74,7 @@
   function list() {
     var L = rows();
     return '<div class="note">' + N(L.length) + ' posts</div>' + L.slice(0, S.n).map(function (p) {
-      var nums = ME.filter(function (m) { return p[m[0]] !== null; }).map(function (m) { return '<span><b>' + N(p[m[0]]) + '</b> ' + W(p[m[0]], m[1].toLowerCase()).replace(/^\S+ /, '') + '</span>'; }).join('');
+      var nums = ME.filter(function (m) { return p[m[0]] !== null; }).map(function (m) { return '<span><b>' + N(p[m[0]]) + '</b> ' + W(p[m[0]], m[1].toLowerCase()).replace(/^\S+ /, '') + '</span>'; }).join('') + (p[16] ? '<span><b>' + N(p[16]) + '</b> ad views</span>' : '');
       return '<a class="so8r"' + (U(p[5]) ? ' href="' + U(p[5]) + '" target="_blank" rel="noopener"' : '') + '><span class="im">' + pic(p[6]) + '</span><span class="t"><span class="n">' + esc(p[4]) + '</span><span class="m" style="display:block">' + esc(PF[p[1]] || p[1]) + ' · ' + esc(p[2]) + ' · ' + dl(p[3]) + '</span><span class="q">' + (nums || 'No figures from this platform yet') + '</span></span></a>';
     }).join('') + (L.length > S.n ? '<button class="so8b" onclick="socMore()">Show more</button>' : '');
   }
@@ -78,7 +88,7 @@
     var A = inSpan(1), K = Object.keys(PF), g = gbp(), R = K.filter(function (k) { return !S.biz || A.some(function (p) { return p[1] === k; }); }).map(function (k) { var L = A.filter(function (p) { return p[1] === k; }); return { k: k, L: L, v: k === 'gbp' ? g && g[0] : sum(L, 7), s: st(k) }; }), mx = Math.max.apply(null, R.map(function (r) { return r.v || 0; }).concat([1]));
     return card('Platform by platform', R.sort(function (a, b) { return (b.v || 0) - (a.v || 0); }).map(function (r) {
       var f = !S.biz && r.s && r.s[2], x = [W(r.L.length, 'posts')]; if (f) x.push(N(f) + ' followers'); if (r.k !== 'gbp') [[9, 'likes'], [10, 'comments'], [11, 'shares'], [13, 'clicks']].forEach(function (m) { var v = sum(r.L, m[0]); if (v !== null) x.push(W(v, m[1])); });
-      if (r.k === 'gbp' && g) x.push(N(g[1]) + ' website clicks', N(g[2]) + ' calls', N(g[3]) + ' direction requests'); var w = gain(r.k); if (w) x.push('+' + N(w) + ' views in 7 days');
+      if (r.k === 'gbp' && g) x.push(N(g[1]) + ' website clicks', N(g[2]) + ' calls', N(g[3]) + ' direction requests'); var w = gain(r.k); if (w) x.push('+' + N(w) + ' views in 7 days'); if (!S.biz && LESS[r.k]) x.push(LESS[r.k]); var pd = sum(r.L, 16); if (pd) x.push(N(pd) + ' more views came from our ads'); if (!S.biz && r.s && r.s[4]) x.push('<b>' + (r.s[1] ? 'Last try failed, ' : 'Read ') + tm(r.s[4]) + '</b>');
       return '<button class="so8p' + (S.pf === r.k ? ' on' : '') + '" onclick="socPf(\'' + (S.pf === r.k ? '' : r.k) + '\')"><span>' + PF[r.k] + '</span><span class="b"><i style="width:' + (r.v || 0) / mx * 100 + '%"></i></span><span class="v">' + N(r.v) + '</span><span class="x">' + x.join(' · ') + '</span></button>';
     }).join(''), 'Bars show views. Tap a platform to see only its posts. Google Business counts how often the profile was seen, not each post.');
   }
@@ -90,16 +100,17 @@
   function limp() { var r = (S.d.li || []).filter(function (x) { return x[0] === S.biz; })[0]; return r ? r[1] : null; }
   function vSoc() {
     var d = S.d, h = ''; if (!d) return S.err ? '<div class="so8w">' + esc(S.err) + '</div><button class="so8b pr" onclick="socLoad(0)">Try again</button>' : '<div class="card">Loading your social media figures…</div>';
-    h += '<div class="so8bar"><button class="so8b pr" onclick="socShow(1)">' + (S.biz ? 'Show to this business' : 'Show to prospect') + '</button><button class="so8b" onclick="socLoad(1)"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Updating…' : '↻ Update') + '</button><button class="so8b" onclick="socCsv()">Download</button><span class="note">' + (d.at ? 'Updated ' + new Date(d.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'First update is running') + '</span></div>';
+    h += '<div class="so8bar"><button class="so8b pr" onclick="socShow(1)">' + (S.biz ? 'Show to this business' : 'Show to prospect') + '</button><button class="so8b" onclick="socLoad(1)"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Updating…' : '↻ Update') + '</button><button class="so8b" onclick="socCsv()">Download</button><span class="note">' + (d.at ? 'Updated ' + tm(d.at) : 'First update is running') + '</span></div>';
     if (S.err) h += '<div class="so8w">' + esc(S.err) + '</div>';
+    var wt = wait(); if (wt.length && !S.busy) h += '<div class="so8w">' + (['ig', 'fb'].some(function (k) { return (st(k) || [])[1]; }) ? '' : 'Instagram and Facebook are updated. ') + wt.map(function (k) { return PF[k]; }).join(', ') + ' will follow within about 10 minutes, and the page shows them by itself.</div>';
     var bad = []; Object.keys(PF).forEach(function (k) { var s = st(k); if (!s) bad.push('<b>' + PF[k] + '</b>: waiting for the first reading.'); else if (s[1]) bad.push('<b>' + PF[k] + '</b>: ' + why(k, s[1])); }); (d.warn || []).forEach(function (w) { bad.push(esc(w)); });
     if (bad.length) h += '<details class="so8w"' + (S.op ? ' open' : '') + ' ontoggle="socOp(this.open)"><summary style="cursor:pointer;font-weight:600">' + bad.length + ' thing' + (bad.length > 1 ? 's' : '') + ' not complete yet</summary><div style="margin-top:6px">' + bad.join('<br>') + '</div></details>';
     h += '<div class="so8bar">' + bizPick() + '</div>'; if (S.biz) h += '<div class="card" style="margin-bottom:12px"><h3>' + esc(lname(S.biz)) + '</h3><div class="sub">Everything below is about this business only. Its posts are found by listing link, post code or name. <a href="https://listmyindia.com/' + esc(S.biz) + '" target="_blank" rel="noopener">Open the listing</a></div></div>';
     h += '<div class="so8bar">' + chips(RG, S.r, 'socR') + '</div>'; if (S.r === 'own') { var s = span(); h += '<div class="so8bar"><input class="so8i" type="date" aria-label="From" value="' + s[0] + '" onchange="socD(\'a\',this.value)"> to <input class="so8i" type="date" aria-label="To" value="' + s[1] + '" onchange="socD(\'b\',this.value)"></div>'; }
     var kinds = {}; d.posts.forEach(function (p) { if (!S.pf || p[1] === S.pf) kinds[p[2]] = 1; });
     h += '<div class="so8bar"><select class="so8i" aria-label="Platform" onchange="socPf(this.value)">' + opts([['', 'All platforms']].concat(Object.keys(PF).map(function (k) { return [k, PF[k]]; })), S.pf) + '</select><select class="so8i" aria-label="Post type" onchange="socK(this.value)">' + opts([['', 'All types']].concat(Object.keys(kinds).map(function (k) { return [k, k]; })), S.kind) + '</select></div>';
-    var L = inSpan(), v = sum(L, 7), e = [9, 10, 11, 12].reduce(function (t, i) { return t + (sum(L, i) || 0); }, 0), w = gain(S.pf);
-    h += '<div class="grid">' + tile('Views', N(v), w ? '+' + N(w) + ' in the last 7 days' : 'times posts were seen', '', 'hero') + (S.biz ? tile('Listing impressions', N(limp()), 'listmyindia.com, last 30 days') : '') + tile('Posts', N(L.length), S.pf ? PF[S.pf] : 'all platforms') + tile('Likes', N(sum(L, 9)), '') + tile('Comments', N(sum(L, 10)), '') + tile('Shares', N(sum(L, 11)), 'reposts included') + tile('Clicks', N(sum(L, 13)), 'where the platform tells us') + tile('Engagement', v ? Math.round(e / v * 1000) / 10 + '%' : '—', 'likes, comments, shares and saves ÷ views') + '</div>';
+    var L = inSpan(), v = sum(L, 7), pv = sum(L, 16) || 0, e = [9, 10, 11, 12].reduce(function (t, i) { return t + (sum(L, i) || 0); }, 0), w = gain(S.pf);
+    h += '<div class="grid">' + tile('Views', N(v), w ? '+' + N(w) + ' in the last 7 days' : (pv ? 'without views from our ads' : 'times posts were seen'), '', 'hero') + (pv ? tile('Views from YouTube ads', N(pv), 'not in the total') : '') + (S.biz ? tile('Listing impressions', N(limp()), 'listmyindia.com, last 30 days') : '') + tile('Posts', N(L.length), S.pf ? PF[S.pf] : 'all platforms') + tile('Likes', N(sum(L, 9)), '') + tile('Comments', N(sum(L, 10)), '') + tile('Shares', N(sum(L, 11)), 'reposts included') + tile('Clicks', N(sum(L, 13)), 'where the platform tells us') + tile('Engagement', v ? Math.round(e / (v + pv) * 1000) / 10 + '%' : '—', 'likes, comments, shares and saves ÷ ' + (pv ? 'all views, ads too' : 'views')) + '</div>';
     h += '<div class="note" style="margin:0 0 12px">Dates choose posts by the day they were posted. Each post shows its total results until now.</div>' + platforms();
     h += card('Every post', '<div class="so8bar"><input class="so8i w" type="search" placeholder="Search posts" aria-label="Search posts" value="' + esc(S.q) + '" oninput="socQ(this.value)"><select class="so8i" aria-label="Sort by" onchange="socS(this.value)">' + opts([[3, 'Date']].concat(ME).map(function (m) { return [m[0], 'Sort: ' + m[1]]; }), S.sort) + '</select><button class="so8b" onclick="socUp()">' + (S.up ? '↑ Lowest first' : '↓ Highest first') + '</button></div><div id="so8list">' + list() + '</div>');
     if (S.biz) return h;
@@ -118,7 +129,7 @@
     var seen = {}, top = L.filter(function (p) { return p[7] && U(p[6]) && p[2] !== 'Story'; }).sort(function (a, b) { return b[7] - a[7]; }).filter(function (p) { var k = p[4].slice(0, 40).toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 6);
     o = document.createElement('div'); o.id = 'so8view'; o.className = 'so8v'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Results for a prospect');
     o.innerHTML = '<div class="in"><div class="top"><div><h2>' + (B ? esc(lname(B)) : 'List My India™ 🇮🇳') + '</h2><div class="s">' + (B ? 'Reach through List My India™ 🇮🇳' : 'Our reach online') + ', 1 September 2026 to ' + dl(Date.now()) + '</div></div><button class="x" onclick="socShow(0)">Close</button></div>' +
-      '<div class="big">' + N(sum(L, 7)) + '</div><div class="s">' + (B ? 'times posts about this business were seen on social media' : 'times our posts were seen on social media') + '</div><div class="g">' + box(L.length, 'posts published') + box(sum(L, 9), 'likes') + box(sum(L, 10), 'comments') + box(sum(L, 11), 'shares') + box(sum(L, 13), 'clicks') + box(fol, 'followers in total') + '</div>' +
+      '<div class="big">' + N(sum(L, 7)) + '</div><div class="s">' + (B ? 'times posts about this business were seen on social media' : 'times our posts were seen on social media') + '</div><div class="g">' + box(L.length, 'posts published') + (sum(L, 16) ? box(sum(L, 16), 'more views from our YouTube ads') : '') + box(sum(L, 9), sum(L, 16) ? 'likes, also on advertised videos' : 'likes') + box(sum(L, 10), 'comments') + box(sum(L, 11), 'shares') + box(sum(L, 13), 'clicks') + box(fol, 'followers in total') + '</div>' +
       (T ? '<h3>' + (B ? 'Listing on listmyindia.com' : 'Businesses on listmyindia.com') + '</h3><div class="g">' + box(T, 'listing impressions in the last 30 days') + (B ? '' : box(li.length, 'listings measured')) + (g ? box(g[0], 'views of our Google profile') : '') + '</div>' : '') +
       '<h3>Views by platform</h3><div class="g">' + by.map(function (r) { return box(r[1], PF[r[0]].replace(/ \(.*/, ' profile')); }).join('') + '</div>' +
       (top.length ? '<h3>Most seen posts</h3><div class="g">' + top.map(function (p) { return '<a class="k" style="padding:0" href="' + U(p[5]) + '" target="_blank" rel="noopener">' + pic(p[6]) + '<div><b style="display:inline">' + N(p[7]) + '</b> views<br><span>' + esc(PF[p[1]].replace(/ \(.*/, '')) + '</span><div class="c">' + esc(p[4]) + '</div></div></a>'; }).join('') + '</div>' : '') + '</div>';
@@ -135,7 +146,7 @@
   window.socLQ = function (v) { S.lq = v; S.ln = 10; part('so8ll', llist); }; window.socLS = function (v) { S.ls = v; part('so8ll', llist); }; window.socLMore = function () { S.ln += 30; part('so8ll', llist); };
   window.socCsv = function () {
     var q = function (v) { v = v === null ? '' : String(v); if (/^[=+@\-]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    var t = [['Platform', 'Type', 'Date', 'Post', 'Link'].concat(ME.map(function (m) { return m[1]; }))].concat(rows().map(function (p) { return [PF[p[1]] || p[1], p[2], KD(p[3]), p[4], p[5]].concat(ME.map(function (m) { return p[m[0]]; })); })).map(function (r) { return r.map(q).join(','); }).join('\r\n');
+    var t = [['Platform', 'Type', 'Date', 'Post', 'Link'].concat(ME.map(function (m) { return m[1]; }), ['Ad views'])].concat(rows().map(function (p) { return [PF[p[1]] || p[1], p[2], KD(p[3]), p[4], p[5]].concat(ME.map(function (m) { return p[m[0]]; }), [p[16] || 0]); })).map(function (r) { return r.map(q).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/csv' })); a.download = 'List My India social media ' + KD(Date.now()) + '.csv'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
   };
   var _render = render;
