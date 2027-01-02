@@ -35,7 +35,7 @@
   }
   function form() {
     return '<div class="nlqf"><label class="nlqb">' + (S.photo ? 'Change poster' : '1. Choose the poster') + '<input type="file" accept="image/*" onchange="NLQ.pick(this,\'photo\')"></label>' + (S.photo ? '<img alt="Poster" src="' + S.photo + '">' : '') +
-      '<label class="nlqb">' + (S.logo ? 'Change logo' : 'Logo or owner’s photo, if you have it') + '<input type="file" accept="image/*" onchange="NLQ.pick(this,\'logo\')"></label>' + (S.photo ? '<button class="nlqb" onclick="NLQ.cut()">Cut the logo from the poster</button>' : '') + '<button class="nlqb" onclick="NLQ.gpt()">Make a logo with ChatGPT</button>' + (S.gptOn ? '<button class="nlqb" onclick="NLQ.paste()">Paste the logo</button>' : '') + (S.logo ? '<img alt="Logo" src="' + S.logo + '">' : '') + '</div>' +
+      '<label class="nlqb">' + (S.logo ? 'Change logo' : 'Logo or owner’s photo, if you have it') + '<input type="file" accept="image/*" onchange="NLQ.pick(this,\'logo\')"></label>' + '<button class="nlqb" onclick="NLQ.cut()">Cut the logo from the poster</button>' + '<button class="nlqb" onclick="NLQ.gpt()">Make a logo with ChatGPT</button>' + (S.gptOn ? '<button class="nlqb" onclick="NLQ.paste()">Paste the logo</button>' : '') + (S.logo ? '<img alt="Logo" src="' + S.logo + '">' : '') + '</div>' +
       '<textarea class="nlqt" id="nlqText" placeholder="2. Paste or write anything you know about the business (optional)" oninput="NLQ.text=this.value">' + E(S.text) + '</textarea>' +
       '<button class="nlqb p" id="nlqRead" onclick="NLQ.go()"' + (S.run ? ' disabled' : '') + '>3. Read the details</button><p class="nlqn" id="nlqSay" role="status">' + E(S.say) + '</p>' +
       '<div class="nlqg">' + F.map(box).join('') + '</div><p class="nlqn">All boxes are optional to type. What you type always stays. Needed before creating: a business or owner name, mobile or email, PIN code and category. Use only details that the business gave out for customers.</p>' +
@@ -120,6 +120,7 @@
   };
   // draw a frame around the logo on the poster: it is put whole on a white square that also works as a circle
   S.cut = function () {
+    if (!S.photo) { ldToast('Choose the poster first. Then draw a box around its logo.', 1); return; }
     var i = new Image(); i.onload = function () {
       var w = document.createElement('div'), c = document.createElement('canvas'), g = c.getContext('2d'), a = null, z = null; w.className = 'nlqx'; c.width = i.width; c.height = i.height; w.innerHTML = '<div>Draw a box around the logo with the mouse or finger</div>'; w.appendChild(c);
       function draw() { g.drawImage(i, 0, 0); if (a && z) { g.lineWidth = Math.max(3, i.width / 250); g.strokeStyle = '#00C853'; g.strokeRect(a[0], a[1], z[0] - a[0], z[1] - a[1]); } } function at(e) { var b = c.getBoundingClientRect(); return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height].map(function (v, n) { return Math.max(0, Math.min(n ? c.height : c.width, v)); }); }
