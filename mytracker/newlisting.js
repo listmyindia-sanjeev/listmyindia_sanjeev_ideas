@@ -118,14 +118,26 @@
       say('Ready. Please compare every box with the poster, correct what is wrong, then press Create.' + (miss.length ? ' Not found, please fill in: ' + miss.join(', ') + '.' : '') + (S.logo ? '' : ' No logo yet: cut it from the poster, or press Make a logo with ChatGPT.'));
     } catch (e) { if (S.run === id) { S.run = 0; say(String((e && e.message) || e)); } } finally { clearInterval(tick); }
   };
-  // draw a frame around the logo on the poster: it is put whole on a white square that also works as a circle
+  // a square frame stands ready on the poster: move it, resize it at a corner, or draw a new one; the cut fills the square logo
   S.cut = function () {
-    if (!S.photo) { ldToast('Choose the poster first. Then draw a box around its logo.', 1); return; }
+    if (!S.photo) { ldToast('Choose the poster first. Then put the square over its logo.', 1); return; }
     var i = new Image(); i.onload = function () {
-      var w = document.createElement('div'), c = document.createElement('canvas'), g = c.getContext('2d'), a = null, z = null; w.className = 'nlqx'; c.width = i.width; c.height = i.height; w.innerHTML = '<div>Draw a box around the logo with the mouse or finger</div>'; w.appendChild(c);
-      function draw() { g.drawImage(i, 0, 0); if (a && z) { g.lineWidth = Math.max(3, i.width / 250); g.strokeStyle = '#00C853'; g.strokeRect(a[0], a[1], z[0] - a[0], z[1] - a[1]); } } function at(e) { var b = c.getBoundingClientRect(); return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height].map(function (v, n) { return Math.max(0, Math.min(n ? c.height : c.width, v)); }); }
-      c.onpointerdown = function (e) { c.setPointerCapture(e.pointerId); a = at(e); z = null; }; c.onpointermove = function (e) { if (a && e.buttons) { z = at(e); draw(); } };
-      var bar = document.createElement('div'); bar.className = 'nlqf'; [['Use this', function () { if (!a || !z) return; var x = Math.min(a[0], z[0]), y = Math.min(a[1], z[1]), W = Math.abs(a[0] - z[0]), H = Math.abs(a[1] - z[1]); if (W < 20 || H < 20) return; var o = document.createElement('canvas'), q = o.getContext('2d'), k = 940 / Math.sqrt(W * W + H * H); o.width = o.height = 1000; q.fillStyle = '#fff'; q.fillRect(0, 0, 1000, 1000); q.imageSmoothingQuality = 'high'; q.drawImage(i, x, y, W, H, 500 - W * k / 2, 500 - H * k / 2, W * k, H * k); S.logo = o.toDataURL('image/jpeg', 0.92); w.remove(); paint(1); }], ['Cancel', function () { w.remove(); }]].forEach(function (b) { var e = document.createElement('button'); e.className = 'nlqb'; e.textContent = b[0]; e.onclick = b[1]; bar.appendChild(e); });
+      var w = document.createElement('div'), c = document.createElement('canvas'), g = c.getContext('2d'); w.className = 'nlqx'; c.width = i.width; c.height = i.height; w.innerHTML = '<div>Move the green square over the logo. Pull a corner to make it bigger or smaller. The circle shows the round badge.</div>'; w.appendChild(c);
+      var n = Math.min(i.width, i.height), s = n * 0.5, q0 = [(i.width - s) / 2, (i.height - s) / 2, s], m = null;
+      function draw() {
+        var x = q0[0], y = q0[1], s = q0[2], lw = Math.max(3, i.width / 250), h = lw * 3; g.drawImage(i, 0, 0); g.fillStyle = 'rgba(5,19,45,.5)'; g.fillRect(0, 0, c.width, y); g.fillRect(0, y + s, c.width, c.height); g.fillRect(0, y, x, s); g.fillRect(x + s, y, c.width, s);
+        g.lineWidth = lw; g.strokeStyle = '#00C853'; g.strokeRect(x, y, s, s); g.lineWidth = lw / 2; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x + s / 2, y + s / 2, s / 2, 0, 7); g.stroke(); g.fillStyle = '#00C853'; [[x, y], [x + s, y], [x, y + s], [x + s, y + s]].forEach(function (p) { g.fillRect(p[0] - h, p[1] - h, 2 * h, 2 * h); });
+      }
+      function at(e) { var b = c.getBoundingClientRect(); return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height].map(function (v, k) { return Math.max(0, Math.min(k ? c.height : c.width, v)); }); }
+      // the corner f stays where it is, the square grows towards the pointer p and never leaves the picture
+      function grow(f, p) { var r = p[0] >= f[0], d = p[1] >= f[1], s = Math.min(Math.max(Math.abs(p[0] - f[0]), Math.abs(p[1] - f[1]), n * 0.06), r ? c.width - f[0] : f[0], d ? c.height - f[1] : f[1]); q0 = [r ? f[0] : f[0] - s, d ? f[1] : f[1] - s, s]; }
+      c.onpointerdown = function (e) {
+        c.setPointerCapture(e.pointerId); var p = at(e), x = q0[0], y = q0[1], s = q0[2], R = 24 * c.width / c.getBoundingClientRect().width, k = [[x, y, x + s, y + s], [x + s, y, x, y + s], [x, y + s, x + s, y], [x + s, y + s, x, y]].filter(function (v) { return Math.abs(p[0] - v[0]) < R && Math.abs(p[1] - v[1]) < R; })[0];
+        m = k ? { f: [k[2], k[3]] } : p[0] > x && p[0] < x + s && p[1] > y && p[1] < y + s ? { d: [p[0] - x, p[1] - y] } : { f: [Math.min(Math.max(p[0], n * 0.06), c.width - n * 0.06), Math.min(Math.max(p[1], n * 0.06), c.height - n * 0.06)], far: p };
+      };
+      c.onpointermove = function (e) { if (!m || !e.buttons) return; var p = at(e); if (m.d) q0 = [Math.max(0, Math.min(c.width - q0[2], p[0] - m.d[0])), Math.max(0, Math.min(c.height - q0[2], p[1] - m.d[1])), q0[2]]; else { if (m.far && Math.abs(p[0] - m.far[0]) + Math.abs(p[1] - m.far[1]) < 8) return; grow(m.f, p); } draw(); };
+      c.onpointerup = c.onpointercancel = function () { m = null; };
+      var bar = document.createElement('div'); bar.className = 'nlqf'; [['Use this', function () { var o = document.createElement('canvas'), q = o.getContext('2d'); o.width = o.height = 1000; q.fillStyle = '#fff'; q.fillRect(0, 0, 1000, 1000); q.imageSmoothingQuality = 'high'; q.drawImage(i, q0[0], q0[1], q0[2], q0[2], 0, 0, 1000, 1000); S.logo = o.toDataURL('image/jpeg', 0.92); w.remove(); paint(1); }], ['Cancel', function () { w.remove(); }]].forEach(function (b) { var e = document.createElement('button'); e.className = 'nlqb'; e.textContent = b[0]; e.onclick = b[1]; bar.appendChild(e); });
       w.appendChild(bar); document.body.appendChild(w); draw();
     }; i.src = S.photo;
   };
