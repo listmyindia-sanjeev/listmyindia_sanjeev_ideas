@@ -8,7 +8,7 @@
   var G = [
     ['home', 'Home', ['overview']],
     ['fin', 'Finance', ['pnl', 'cash', 'plan', 'cto']],
-    ['acc', 'Accounts & Tax', ['gst', 'pay', 'exp', 'recon']],
+    ['acc', 'Accounts & Tax', ['gst', 'pay', 'exp', 'recon', 'nbopen']],
     ['sales', 'Sales & Customers', ['leads', 'cal', 'paid', 'fr', 'users', 'rates', 'iitf', 'wacamp', 'countdown']],
     ['mkt', 'Marketing', ['funnel', 'posts', 'meta', 'social', 'newlist']],
     ['ops', 'Operations & IT', ['it']]
