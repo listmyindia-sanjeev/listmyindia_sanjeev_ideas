@@ -35,7 +35,7 @@
   }
   function form() {
     return '<div class="nlqf"><label class="nlqb">' + (S.photo ? 'Change poster' : '1. Choose the poster') + '<input type="file" accept="image/*" onchange="NLQ.pick(this,\'photo\')"></label>' + (S.photo ? '<img alt="Poster" src="' + S.photo + '">' : '') +
-      '<label class="nlqb">' + (S.logo ? 'Change logo' : 'Logo or owner’s photo, if you have it') + '<input type="file" accept="image/*" onchange="NLQ.pick(this,\'logo\')"></label>' + (S.photo ? '<button class="nlqb" onclick="NLQ.cut()">Cut the logo from the poster</button>' : '') + (S.logo ? '<img alt="Logo" src="' + S.logo + '">' : '') + '</div>' +
+      '<label class="nlqb">' + (S.logo ? 'Change logo' : 'Logo or owner’s photo, if you have it') + '<input type="file" accept="image/*" onchange="NLQ.pick(this,\'logo\')"></label>' + (S.photo ? '<button class="nlqb" onclick="NLQ.cut()">Cut the logo from the poster</button>' : '') + '<button class="nlqb" onclick="NLQ.gpt()">Make a logo with ChatGPT</button>' + (S.gptOn ? '<button class="nlqb" onclick="NLQ.paste()">Paste the logo</button>' : '') + (S.logo ? '<img alt="Logo" src="' + S.logo + '">' : '') + '</div>' +
       '<textarea class="nlqt" id="nlqText" placeholder="2. Paste or write anything you know about the business (optional)" oninput="NLQ.text=this.value">' + E(S.text) + '</textarea>' +
       '<button class="nlqb p" id="nlqRead" onclick="NLQ.go()"' + (S.run ? ' disabled' : '') + '>3. Read the details</button><p class="nlqn" id="nlqSay" role="status">' + E(S.say) + '</p>' +
       '<div class="nlqg">' + F.map(box).join('') + '</div><p class="nlqn">All boxes are optional to type. What you type always stays. Needed before creating: a business or owner name, mobile or email, PIN code and category. Use only details that the business gave out for customers.</p>' +
@@ -115,7 +115,7 @@
       var ph = S.photo ? new Blob([Uint8Array.from(atob(S.photo.split(',')[1]), function (c) { return c.charCodeAt(0); })], { type: 'image/jpeg' }) : null, cats = ((S.d && S.d.cats) || []).filter(function (c) { return !ODD.test(c); });
       var a = await Promise.race([tries(ph, notes, cats), new Promise(function (x, j) { setTimeout(function () { j(new Error('The reading took too long. Please try again, or fill in the boxes yourself.')); }, 12 * 6e4); })]);
       if (S.run !== id) return; f = sure(a, notes); Object.keys(f).forEach(function (k) { put(k, f[k]); }); var m = {}; ['name', 'owner', 'phone', 'whatsapp', 'address', 'area'].forEach(function (k) { m[k] = S.f[k] || ''; }); m.name = m.name || m.owner; if (m.name) put('desc', write(m, a)); S.run = 0; var miss = [['name', 'business name'], ['phone', 'mobile number'], ['pin', 'PIN code'], ['category', 'category']].filter(function (x) { return !S.f[x[0]] && !(x[0] === 'phone' && S.f.email); }).map(function (x) { return x[1]; });
-      say('Ready. Please compare every box with the poster, correct what is wrong, then press Create.' + (miss.length ? ' Not found, please fill in: ' + miss.join(', ') + '.' : ''));
+      say('Ready. Please compare every box with the poster, correct what is wrong, then press Create.' + (miss.length ? ' Not found, please fill in: ' + miss.join(', ') + '.' : '') + (S.logo ? '' : ' No logo yet: cut it from the poster, or press Make a logo with ChatGPT.'));
     } catch (e) { if (S.run === id) { S.run = 0; say(String((e && e.message) || e)); } } finally { clearInterval(tick); }
   };
   // draw a frame around the logo on the poster: it is put whole on a white square that also works as a circle
@@ -128,6 +128,20 @@
       w.appendChild(bar); document.body.appendChild(w); draw();
     }; i.src = S.photo;
   };
+  // no logo and no clear photo of the owner: his own ChatGPT opens with the request written; he sends it, copies the picture and pastes it here
+  S.gpt = function () {
+    var q = function (s) { return String(s || '').replace(/["\n]+/g, ' ').trim(); }, n = q(S.f.name || S.f.owner), k = q(S.f.category);
+    if (!n) { ldToast('Fill in the business name first', 1); return; }
+    window.open('https://chatgpt.com/?q=' + encodeURIComponent('Create an image: a logo for a business in India. Name to write, exactly: "' + n + '".' + (k ? ' Type of business: ' + k + '.' : '') + ' Square 1:1 picture, one solid background colour to the edges, one simple symbol and the name in large clear letters. Keep everything inside the central 70%, because it is also cropped to a circle. No other words, no phone number, no frame, no mock-up.'), '_blank', 'noopener');
+    S.gptOn = 1; say('In ChatGPT: press the send arrow, wait for the picture, right-click it and choose Copy image. Then come back here and press Paste the logo.'); paint(1);
+  };
+  S.paste = async function () {
+    try {
+      var l = await navigator.clipboard.read(); for (var i = 0; i < l.length; i++) { var y = l[i].types.filter(function (x) { return /^image\//.test(x); })[0]; if (y) { S.pick({ files: [await l[i].getType(y)] }, 'logo'); return; } }
+      ldToast('No picture copied yet. In ChatGPT, right-click the picture and choose Copy image.', 1);
+    } catch (e) { ldToast('Chrome did not allow pasting. Press Cmd+V here, or save the picture and choose it as the logo.', 1); }
+  };
+  document.addEventListener('paste', function (e) { if (TAB !== 'newlist') return; var f = Array.from((e.clipboardData || {}).files || []).filter(function (x) { return /^image\//.test(x.type); })[0]; if (f) { e.preventDefault(); S.pick({ files: [f] }, 'logo'); } });
   function paint(all) { if (TAB !== 'newlist') return; if (all) return render(); var l = document.getElementById('nlqL'); if (l) l.innerHTML = list(); }
   function load() { clearTimeout(tm); call('nlqList', null, function (x) { var c0 = S.d && S.d.cats ? S.d.cats.length : 0; S.d = x; S.err = ''; if (c0 !== (x.cats || []).length) paint(1); else paint(); next(); }, function (m) { S.err = m; paint(); next(); }); }
   function next() { clearTimeout(tm); tm = setTimeout(function () { if (TAB !== 'newlist') return; if (document.hidden) return next(); load(); }, S.d && S.d.rows.some(function (r) { return r.state === 'NEW' || r.state === 'WORKING'; }) ? 15000 : 90000); }
@@ -136,7 +150,7 @@
     i.onload = function () { var M = kind === 'photo' ? 1500 : 1000, k = Math.min(1, M / Math.max(i.width, i.height)), c = document.createElement('canvas'), q = 0.86, u; c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); do { u = c.toDataURL('image/jpeg', q); q -= 0.12; } while (u.length > 1300000 && q > 0.3); S[kind] = u; if (kind === 'photo') able().then(function (y) { if (y) model().catch(function () {}); }); paint(1); };
     i.onerror = function () { ldToast('This picture cannot be opened. Save it as JPG or PNG.', 1); }; i.src = URL.createObjectURL(f);
   };
-  function wipe() { S.text = S.photo = S.logo = S.edit = S.say = ''; S.f = {}; S.mine = {}; S.run = 0; }
+  function wipe() { S.text = S.photo = S.logo = S.edit = S.say = ''; S.gptOn = 0; S.f = {}; S.mine = {}; S.run = 0; }
   S.send = function () {
     if (S.busy) return; if (S.run) { ldToast('Please wait until the reading is ready', 1); return; }
     var f = Object.assign({}, S.f); ['phone', 'whatsapp'].forEach(function (k) { if (f[k]) f[k] = ten(f[k]) || f[k]; }); f.pin = String(f.pin || '').replace(/\D/g, '');
